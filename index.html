@@ -1,0 +1,2324 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tugas & Catatan</title>
+
+  <!-- Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            paper: {
+              bg: '#F7F7F5',
+              card: '#FFFFFF',
+              subtle: '#F0F0EC',
+              line: '#E4E4E7',
+            },
+            matte: {
+              bg: '#121316',
+              card: '#1B1D22',
+              subtle: '#23262D',
+              line: '#2C303A',
+            },
+            accent: {
+              DEFAULT: '#2563EB',
+              hover: '#1D4ED8',
+              dark: '#3B82F6',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+    .mono-num { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 999px; }
+
+    /* Drawer transition */
+    .drawer-panel {
+      transform: translateX(100%);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .drawer-open .drawer-panel {
+      transform: translateX(0);
+    }
+    .drawer-backdrop {
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .drawer-open .drawer-backdrop {
+      opacity: 1;
+    }
+
+    /* PIN shake */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .shake { animation: shake 0.32s ease; }
+
+    /* Custom subtle checkbox */
+    .chk-box {
+      appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 5px;
+      border: 1.5px solid #CBD5E1;
+      background: transparent;
+      display: inline-grid;
+      place-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+    .dark .chk-box { border-color: #475569; }
+    .chk-box:hover { border-color: #2563EB; }
+    .chk-box:checked {
+      background-color: #2563EB;
+      border-color: #2563EB;
+    }
+    .chk-box:checked::before {
+      content: '';
+      width: 9px;
+      height: 5px;
+      border-left: 2px solid #FFFFFF;
+      border-bottom: 2px solid #FFFFFF;
+      transform: rotate(-45deg) translate(0.5px, -0.5px);
+    }
+    .chk-box:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Drag-over highlight */
+    .drop-active {
+      border-color: #2563EB !important;
+      background-color: rgba(37, 99, 235, 0.05) !important;
+    }
+  </style>
+</head>
+<body class="bg-paper-bg text-slate-900 dark:bg-matte-bg dark:text-zinc-100 min-h-screen antialiased transition-colors duration-150">
+
+  <!-- TOAST -->
+  <div id="toast-container" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 z-[120] flex flex-col gap-2 items-end pointer-events-none"></div>
+
+  <!-- =========================================================
+       TOP BAR TUNGGAL (Tanpa Sidebar Kiri)
+  ========================================================== -->
+  <header class="sticky top-0 z-30 bg-paper-card/95 dark:bg-matte-card/95 backdrop-blur border-b border-paper-line dark:border-matte-line">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <!-- Kiri: Brand & Tanggal Mono -->
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="font-bold text-sm sm:text-[15px] tracking-tight whitespace-nowrap">Tugas & Catatan</span>
+        <span class="hidden sm:inline-block w-px h-4 bg-paper-line dark:bg-matte-line"></span>
+        <span id="header-date" class="hidden sm:inline mono-num text-xs text-slate-500 dark:text-zinc-400 whitespace-nowrap"></span>
+        <span id="conn-dot" class="w-2 h-2 rounded-full bg-amber-500 shrink-0" title="Mode Lokal"></span>
+      </div>
+
+      <!-- Tengah: Underline Tab Switcher (Desktop) -->
+      <nav class="hidden md:flex items-center h-full gap-7" aria-label="Navigasi utama">
+        <button data-tab="deadline" class="tab-btn h-full px-1 inline-flex items-center gap-2 text-sm font-medium border-b-2 transition whitespace-nowrap">
+          <span>Tugas & Deadline</span>
+          <span id="tab-deadline-count" class="mono-num text-[11px] px-1.5 py-0.5 rounded bg-paper-subtle dark:bg-matte-subtle text-slate-600 dark:text-zinc-300">0</span>
+        </button>
+        <button data-tab="catatan" class="tab-btn h-full px-1 inline-flex items-center gap-2 text-sm font-medium border-b-2 transition whitespace-nowrap">
+          <span id="tab-notes-lock-icon" class="inline-flex"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span>
+          <span>Catatan</span>
+        </button>
+      </nav>
+
+      <!-- Kanan: Notifikasi Browser & Sakelar Tema -->
+      <div class="flex items-center gap-1.5">
+        <button id="btn-notif" type="button" class="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-lg border border-paper-line dark:border-matte-line hover:bg-paper-subtle dark:hover:bg-matte-subtle text-slate-600 dark:text-zinc-300 text-xs font-medium transition" title="Pengingat notifikasi browser">
+          <i data-lucide="bell" class="w-3.5 h-3.5"></i>
+          <span id="notif-label" class="hidden sm:inline">Pengingat</span>
+        </button>
+        <button id="btn-theme" type="button" class="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-paper-line dark:border-matte-line hover:bg-paper-subtle dark:hover:bg-matte-subtle text-slate-600 dark:text-zinc-300 transition" title="Ganti tema Terang / Gelap">
+          <i data-lucide="moon" class="w-3.5 h-3.5 dark:hidden"></i>
+          <i data-lucide="sun" class="w-3.5 h-3.5 hidden dark:block"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Sub-bar Tab Switcher khusus layar kecil (HP) -->
+    <div class="md:hidden border-t border-paper-line dark:border-matte-line px-4 flex items-center gap-6 h-10 bg-paper-card dark:bg-matte-card">
+      <button data-tab="deadline" class="tab-btn h-full px-0.5 inline-flex items-center gap-1.5 text-xs font-semibold border-b-2 transition whitespace-nowrap">
+        <span>Tugas & Deadline</span>
+        <span id="tab-deadline-count-mob" class="mono-num text-[10px] px-1.5 py-0.2 rounded bg-paper-subtle dark:bg-matte-subtle text-slate-600 dark:text-zinc-300">0</span>
+      </button>
+      <button data-tab="catatan" class="tab-btn h-full px-0.5 inline-flex items-center gap-1.5 text-xs font-semibold border-b-2 transition whitespace-nowrap">
+        <span id="tab-notes-lock-icon-mob" class="inline-flex"><i data-lucide="lock" class="w-3 h-3"></i></span>
+        <span>Catatan</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       LAPIS 1: BANNER PERINGATAN TENGGAT (< 24 JAM / TERLEWAT)
+  ========================================================== -->
+  <div id="alert-banner" class="hidden border-b border-red-200 dark:border-red-900/60 bg-red-50/90 dark:bg-red-950/30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 border-l-[3px] border-red-600">
+      <div class="flex items-center gap-2.5 min-w-0 text-xs sm:text-[13px] text-red-900 dark:text-red-200">
+        <i data-lucide="alert-circle" class="w-4 h-4 text-red-600 dark:text-red-400 shrink-0"></i>
+        <p id="alert-banner-text" class="truncate font-medium"></p>
+      </div>
+      <button id="btn-alert-view" type="button" class="text-xs font-semibold text-red-700 dark:text-red-300 hover:underline whitespace-nowrap shrink-0">
+        Lihat →
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MAIN WORKSPACE
+  ========================================================== -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- ~~~~~~~~~~~~~~~~~ TAB 1: TUGAS & DEADLINE ~~~~~~~~~~~~~~~~~ -->
+    <section id="panel-deadline" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Kolom Kiri (Utama, ±70%): Filter & Daftar Editorial -->
+      <div class="lg:col-span-8 xl:col-span-9 order-2 lg:order-1 space-y-4 min-w-0">
+        <!-- Toolbar Filter 1 Baris -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <!-- Sub-filter Status (Underline teks) -->
+          <div class="flex items-center gap-5 border-b border-paper-line dark:border-matte-line sm:border-none pb-2 sm:pb-0">
+            <button data-status-filter="aktif" class="status-filter-btn text-xs sm:text-[13px] font-semibold pb-1 border-b-2 transition">Aktif</button>
+            <button data-status-filter="selesai" class="status-filter-btn text-xs sm:text-[13px] font-semibold pb-1 border-b-2 transition">Selesai</button>
+            <button data-status-filter="semua" class="status-filter-btn text-xs sm:text-[13px] font-semibold pb-1 border-b-2 transition">Semua</button>
+          </div>
+
+          <!-- Search & Dropdown Filter -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative flex-1 sm:flex-none min-w-[160px]">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input id="task-search" type="text" placeholder="Cari tugas..." class="w-full sm:w-48 pl-8 pr-3 py-1.5 rounded-lg border border-paper-line dark:border-matte-line bg-paper-card dark:bg-matte-card text-xs outline-none focus:border-accent dark:focus:border-accent-dark transition" />
+            </div>
+            <select id="task-filter-priority" class="px-2.5 py-1.5 rounded-lg border border-paper-line dark:border-matte-line bg-paper-card dark:bg-matte-card text-xs outline-none focus:border-accent transition">
+              <option value="all">Semua Prioritas</option>
+              <option value="tinggi">Tinggi</option>
+              <option value="sedang">Sedang</option>
+              <option value="rendah">Rendah</option>
+            </select>
+            <select id="task-filter-course" class="px-2.5 py-1.5 rounded-lg border border-paper-line dark:border-matte-line bg-paper-card dark:bg-matte-card text-xs outline-none focus:border-accent transition max-w-[170px]">
+              <option value="all">Semua Matkul</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Daftar Baris Agenda Tugas -->
+        <div class="bg-paper-card dark:bg-matte-card border border-paper-line dark:border-matte-line rounded-[10px] overflow-hidden">
+          <div id="task-loading" class="hidden px-5 py-10 text-center text-xs text-slate-500 dark:text-zinc-400">
+            Memuat daftar tugas...
+          </div>
+          <div id="task-list" class="divide-y divide-paper-line dark:divide-matte-line"></div>
+          <div id="task-empty" class="hidden px-5 py-12 text-center space-y-2">
+            <i data-lucide="check-square" class="w-6 h-6 mx-auto text-slate-300 dark:text-zinc-600"></i>
+            <p id="task-empty-text" class="text-sm font-medium text-slate-600 dark:text-zinc-300">Belum ada tugas pada filter ini.</p>
+            <p class="text-xs text-slate-400 dark:text-zinc-500">Klik "Tambah Tugas" untuk mulai mencatat tenggat waktu.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kolom Kanan (Ringkas, ±30%): Ledger Mono + Tombol Tambah -->
+      <aside class="lg:col-span-4 xl:col-span-3 order-1 lg:order-2 space-y-4 lg:sticky lg:top-[76px]">
+        <div class="bg-paper-card dark:bg-matte-card border border-paper-line dark:border-matte-line rounded-[10px] overflow-hidden">
+          <div class="px-4 py-3 border-b border-paper-line dark:border-matte-line flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Radar Tenggat</span>
+            <span id="conn-label" class="mono-num text-[11px] text-amber-600 dark:text-amber-400">Lokal</span>
+          </div>
+
+          <!-- Ringkasan Daftar Tipis (Bukan KPI Card Besar) -->
+          <div class="divide-y divide-paper-line dark:divide-matte-line text-[13px]">
+            <div class="px-4 py-2.5 flex items-center justify-between">
+              <span class="inline-flex items-center gap-2 text-slate-600 dark:text-zinc-300">
+                <span class="w-2 h-2 rounded-sm bg-red-600"></span> Terlewat
+              </span>
+              <span id="stat-overdue" class="mono-num font-semibold text-red-600 dark:text-red-400">0</span>
+            </div>
+            <div class="px-4 py-2.5 flex items-center justify-between">
+              <span class="inline-flex items-center gap-2 text-slate-600 dark:text-zinc-300">
+                <span class="w-2 h-2 rounded-sm bg-red-500/70"></span> Kurang 24 Jam
+              </span>
+              <span id="stat-today" class="mono-num font-semibold text-red-600 dark:text-red-400">0</span>
+            </div>
+            <div class="px-4 py-2.5 flex items-center justify-between">
+              <span class="inline-flex items-center gap-2 text-slate-600 dark:text-zinc-300">
+                <span class="w-2 h-2 rounded-sm bg-amber-500"></span> 1–3 Hari
+              </span>
+              <span id="stat-soon" class="mono-num font-semibold text-amber-600 dark:text-amber-400">0</span>
+            </div>
+            <div class="px-4 py-2.5 flex items-center justify-between">
+              <span class="inline-flex items-center gap-2 text-slate-600 dark:text-zinc-300">
+                <span class="w-2 h-2 rounded-sm bg-accent"></span> Lebih 3 Hari
+              </span>
+              <span id="stat-later" class="mono-num font-semibold text-accent dark:text-accent-dark">0</span>
+            </div>
+            <div class="px-4 py-2.5 flex items-center justify-between">
+              <span class="inline-flex items-center gap-2 text-slate-600 dark:text-zinc-300">
+                <span class="w-2 h-2 rounded-sm bg-slate-300 dark:bg-zinc-600"></span> Tanpa Tenggat
+              </span>
+              <span id="stat-nodate" class="mono-num font-medium text-slate-500 dark:text-zinc-400">0</span>
+            </div>
+            <div class="px-4 py-2.5 flex items-center justify-between bg-paper-subtle/60 dark:bg-matte-subtle/50">
+              <span class="inline-flex items-center gap-2 text-slate-600 dark:text-zinc-300">
+                <span class="w-2 h-2 rounded-sm bg-emerald-500"></span> Selesai
+              </span>
+              <span id="stat-done" class="mono-num font-semibold text-emerald-600 dark:text-emerald-400">0</span>
+            </div>
+          </div>
+
+          <div class="p-3 border-t border-paper-line dark:border-matte-line">
+            <button id="btn-add-task" type="button" class="w-full py-2 px-3 rounded-lg bg-accent hover:bg-accent-hover dark:bg-accent-dark dark:hover:bg-accent text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambah Tugas
+            </button>
+          </div>
+        </div>
+
+        <p class="hidden lg:block text-[11px] leading-relaxed text-slate-500 dark:text-zinc-500 px-1">
+          Urutan otomatis dari tenggat terdekat (WIB). Klik ikon kalender di baris tugas untuk menyimpan pengingat ke Google Calendar.
+        </p>
+      </aside>
+    </section>
+
+    <!-- ~~~~~~~~~~~~~~~~~ TAB 2: CATATAN (PIN + AUTO-LOCK) ~~~~~~~~~~~~~~~~~ -->
+    <section id="panel-catatan" class="hidden">
+
+      <!-- STATE A: SETUP PIN PERTAMA KALI -->
+      <div id="notes-pin-setup" class="hidden max-w-md mx-auto py-4">
+        <div class="bg-paper-card dark:bg-matte-card border border-paper-line dark:border-matte-line rounded-[10px] p-6 space-y-5">
+          <div class="space-y-1">
+            <div class="w-9 h-9 rounded-lg border border-paper-line dark:border-matte-line bg-paper-subtle dark:bg-matte-subtle flex items-center justify-center mb-3">
+              <i data-lucide="shield-check" class="w-4 h-4 text-accent dark:text-accent-dark"></i>
+            </div>
+            <h2 class="text-base font-bold tracking-tight">Buat PIN Tab Catatan</h2>
+            <p class="text-xs text-slate-500 dark:text-zinc-400">
+              PIN ini hanya mengunci tab Catatan. Tab ini otomatis terkunci kembali tiap kali kamu pindah ke Tugas & Deadline.
+            </p>
+          </div>
+
+          <form id="form-pin-setup" class="space-y-3.5">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium mb-1">PIN Baru (4–8 digit)</label>
+                <input id="setup-pin" type="password" inputmode="numeric" maxlength="8" required placeholder="Contoh: 2580"
+                  class="w-full px-3 py-2 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg mono-num text-sm outline-none focus:border-accent" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium mb-1">Konfirmasi PIN</label>
+                <input id="setup-pin-confirm" type="password" inputmode="numeric" maxlength="8" required placeholder="Ulangi PIN"
+                  class="w-full px-3 py-2 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg mono-num text-sm outline-none focus:border-accent" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">Pertanyaan Keamanan (Reset PIN)</label>
+              <input id="setup-question" type="text" required placeholder="Misal: Nama mata kuliah favorit?"
+                class="w-full px-3 py-2 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg text-xs outline-none focus:border-accent" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">Jawaban Keamanan</label>
+              <input id="setup-answer" type="text" required placeholder="Jawaban singkat (tidak peka huruf besar)"
+                class="w-full px-3 py-2 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg text-xs outline-none focus:border-accent" />
+            </div>
+            <p id="setup-pin-error" class="hidden text-xs text-red-600 dark:text-red-400 font-medium"></p>
+            <button id="btn-setup-pin-submit" type="submit" class="w-full py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold transition">
+              Simpan PIN & Buka Catatan
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- STATE B: LAYAR TERKUNCI (KEYPAD FLAT) -->
+      <div id="notes-pin-lock" class="hidden max-w-[330px] mx-auto py-6">
+        <div id="notes-lock-card" class="bg-paper-card dark:bg-matte-card border border-paper-line dark:border-matte-line rounded-[10px] p-6 text-center">
+          <div class="w-10 h-10 mx-auto rounded-lg border border-paper-line dark:border-matte-line bg-paper-subtle dark:bg-matte-subtle flex items-center justify-center mb-3">
+            <i data-lucide="lock" class="w-4 h-4 text-slate-700 dark:text-zinc-200"></i>
+          </div>
+          <h2 class="text-[15px] font-bold tracking-tight">Catatan Terkunci</h2>
+          <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1">Masukkan PIN 4–8 digit untuk membuka.</p>
+
+          <div id="pin-dots" class="flex items-center justify-center gap-2.5 my-5"></div>
+          <p id="pin-error" class="text-xs font-medium text-red-600 dark:text-red-400 min-h-[18px] mb-3"></p>
+
+          <div class="grid grid-cols-3 gap-2 mb-4" id="pin-keypad">
+            <button type="button" data-key="1" class="h-11 rounded-lg border border-paper-line dark:border-matte-line hover:bg-paper-subtle dark:hover:bg-matte-subtle mono-num text-base font-medium transition active:scale-95">1</button>
+            <button type="button" data-key="2" class="h-11 rounded-lg border border-paper-line dark:border-matte-line hover:bg-paper-subtle dark:hover:bg-matte-subtle mono-num text-base font-medium transition active:scale-95">2</button>
+            <button type="button" data-key="3" class="h-11 rounded-lg border border-paper-line dark:border-matte-line hover:bg-paper-subtle dark:hover:bg-matte-subtle mono-num text-base font-medium transition active:scale-95">3</button>
+            <button type="button" data-key="4" class="h-11 rounded-lg border border-paper-line dark:border-matte-line hover:bg-paper-subtle dark:hover:bg-matte-subtle mono-num text-base font-medium transition active:scale-95">4</button>
+            <button type="button" data-key="5" class="h-11 rounded-lg border border-paper-line dark:border-matte-line hover:bg-paper-subtle dark:hover:bg-matte-subtle mono-num text-base font-medium transition active:scale-95">5</button>
+            <button type="button" data-key="6" class="h-11 rounded-lg border border-paper-line dark:border-matte-line hover:bg-paper-subtle dark:hover:bg-matte-subtle mono-num text-base font-medium transition active:scale-95">6</button>
+            <button type="button" data-key="7" class="h-11 rounded-lg border border-paper-line dark:border-matte-line hover:bg-paper-subtle dark:hover:bg-matte-subtle mono-num text-base font-medium transition active:scale-95">7</button>
+            <button type="button" data-key="8" class="h-11 rounded-lg border border-paper-line dark:border-matte-line hover:bg-paper-subtle dark:hover:bg-matte-subtle mono-num text-base font-medium transition active:scale-95">8</button>
+            <button type="button" data-key="9" class="h-11 rounded-lg border border-paper-line dark:border-matte-line hover:bg-paper-subtle dark:hover:bg-matte-subtle mono-num text-base font-medium transition active:scale-95">9</button>
+            <button type="button" data-key="back" class="h-11 rounded-lg border border-paper-line dark:border-matte-line hover:bg-red-50 dark:hover:bg-red-950/40 text-slate-600 dark:text-zinc-300 flex items-center justify-center transition active:scale-95" title="Hapus">
+              <i data-lucide="delete" class="w-4 h-4"></i>
+            </button>
+            <button type="button" data-key="0" class="h-11 rounded-lg border border-paper-line dark:border-matte-line hover:bg-paper-subtle dark:hover:bg-matte-subtle mono-num text-base font-medium transition active:scale-95">0</button>
+            <button type="button" data-key="enter" id="btn-pin-enter" class="h-11 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold flex items-center justify-center transition active:scale-95">
+              Buka
+            </button>
+          </div>
+
+          <button id="btn-forgot-pin" type="button" class="text-xs font-medium text-slate-500 dark:text-zinc-400 hover:text-accent dark:hover:text-accent-dark transition">
+            Lupa PIN?
+          </button>
+        </div>
+      </div>
+
+      <!-- STATE C: CATATAN TERBUKA -->
+      <div id="notes-workspace" class="hidden space-y-5">
+        <!-- Sub-toolbar (Tombol + Catatan Baru di KIRI atas) -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-paper-line dark:border-matte-line">
+          <div class="flex items-center gap-3 flex-1 min-w-0">
+            <button id="btn-add-note" type="button" class="px-3.5 py-2 rounded-lg bg-accent hover:bg-accent-hover dark:bg-accent-dark dark:hover:bg-accent text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Catatan Baru
+            </button>
+            <div class="relative flex-1 max-w-xs">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input id="note-search" type="text" placeholder="Cari catatan..." class="w-full pl-8 pr-3 py-1.5 rounded-lg border border-paper-line dark:border-matte-line bg-paper-card dark:bg-matte-card text-xs outline-none focus:border-accent" />
+            </div>
+          </div>
+          <div class="flex items-center gap-3 text-xs">
+            <button id="btn-change-pin" type="button" class="text-slate-600 dark:text-zinc-300 hover:text-accent dark:hover:text-accent-dark font-medium inline-flex items-center gap-1">
+              <i data-lucide="key-round" class="w-3.5 h-3.5"></i> Ganti PIN
+            </button>
+            <span class="w-px h-3.5 bg-paper-line dark:bg-matte-line"></span>
+            <button id="btn-lock-notes" type="button" class="text-slate-600 dark:text-zinc-300 hover:text-red-600 dark:hover:text-red-400 font-medium inline-flex items-center gap-1">
+              <i data-lucide="lock" class="w-3.5 h-3.5"></i> Kunci Sekarang
+            </button>
+          </div>
+        </div>
+
+        <div id="notes-loading" class="hidden py-12 text-center text-xs text-slate-500 dark:text-zinc-400">
+          Memuat catatan...
+        </div>
+
+        <!-- Grid Kartu Catatan -->
+        <div id="notes-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start"></div>
+
+        <div id="notes-empty" class="hidden bg-paper-card dark:bg-matte-card border border-dashed border-paper-line dark:border-matte-line rounded-[10px] py-14 text-center space-y-1.5">
+          <i data-lucide="file-text" class="w-6 h-6 mx-auto text-slate-300 dark:text-zinc-600"></i>
+          <p class="text-sm font-medium text-slate-600 dark:text-zinc-300">Belum ada catatan tersimpan.</p>
+          <p class="text-xs text-slate-400 dark:text-zinc-500">Simpan teks, checklist, atau lampiran foto/file maks. 10 MB.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Floating Mini Button khusus HP di Tab Deadline -->
+  <button id="fab-add-task" type="button" class="lg:hidden fixed bottom-5 right-5 z-20 h-11 px-4 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold inline-flex items-center gap-1.5 border border-blue-700/20 shadow-md active:scale-95 transition">
+    <i data-lucide="plus" class="w-4 h-4"></i> Tugas
+  </button>
+
+  <!-- =========================================================
+       DRAWER KANAN: TAMBAH / EDIT TUGAS
+  ========================================================== -->
+  <div id="drawer-task" class="hidden fixed inset-0 z-50">
+    <div data-close-drawer="task" class="drawer-backdrop fixed inset-0 bg-slate-950/40"></div>
+    <div class="drawer-panel fixed top-0 right-0 bottom-0 w-full max-w-md bg-paper-card dark:bg-matte-card border-l border-paper-line dark:border-matte-line flex flex-col">
+      <div class="px-5 h-14 border-b border-paper-line dark:border-matte-line flex items-center justify-between shrink-0">
+        <h3 id="drawer-task-title" class="text-sm font-bold">Tambah Tugas</h3>
+        <button data-close-drawer="task" type="button" class="w-8 h-8 rounded-lg hover:bg-paper-subtle dark:hover:bg-matte-subtle flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="form-task" class="flex-1 overflow-y-auto p-5 space-y-4">
+        <input id="task-id" type="hidden" />
+        <div>
+          <label class="block text-xs font-semibold mb-1.5">Judul Tugas <span class="text-red-500">*</span></label>
+          <input id="task-judul" type="text" required placeholder="Contoh: Laporan Analisis SVR"
+            class="w-full px-3 py-2 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg text-sm outline-none focus:border-accent" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Mata Kuliah</label>
+            <input id="task-matkul" type="text" list="matkul-suggestions" placeholder="Misal: Data Mining"
+              class="w-full px-3 py-2 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg text-xs outline-none focus:border-accent" />
+            <datalist id="matkul-suggestions"></datalist>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Prioritas</label>
+            <select id="task-prioritas" class="w-full px-3 py-2 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg text-xs outline-none focus:border-accent">
+              <option value="tinggi">Tinggi</option>
+              <option value="sedang" selected>Sedang</option>
+              <option value="rendah">Rendah</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Tenggat Waktu (WIB)</label>
+            <input id="task-deadline" type="datetime-local"
+              class="w-full px-3 py-2 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg mono-num text-xs outline-none focus:border-accent" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Status</label>
+            <select id="task-status" class="w-full px-3 py-2 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg text-xs outline-none focus:border-accent">
+              <option value="belum">Belum Dikerjakan</option>
+              <option value="proses">Sedang Dikerjakan</option>
+              <option value="selesai">Selesai</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold mb-1.5">Link Pengumpulan (Opsional)</label>
+          <input id="task-link" type="url" placeholder="https://..."
+            class="w-full px-3 py-2 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg text-xs outline-none focus:border-accent" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold mb-1.5">Catatan / Ketentuan Tugas</label>
+          <textarea id="task-deskripsi" rows="4" placeholder="Format file, nomor kelompok, poin penting..."
+            class="w-full px-3 py-2 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg text-xs outline-none focus:border-accent resize-y"></textarea>
+        </div>
+
+        <div class="pt-3 border-t border-paper-line dark:border-matte-line flex items-center gap-2">
+          <button data-close-drawer="task" type="button" class="flex-1 py-2.5 rounded-lg border border-paper-line dark:border-matte-line hover:bg-paper-subtle dark:hover:bg-matte-subtle text-xs font-semibold transition">
+            Batal
+          </button>
+          <button id="btn-save-task" type="submit" class="flex-1 py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold transition">
+            Simpan Tugas
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       DRAWER KANAN: TAMBAH / EDIT CATATAN + CHECKLIST + FILE
+  ========================================================== -->
+  <div id="drawer-note" class="hidden fixed inset-0 z-50">
+    <div data-close-drawer="note" class="drawer-backdrop fixed inset-0 bg-slate-950/40"></div>
+    <div class="drawer-panel fixed top-0 right-0 bottom-0 w-full max-w-lg bg-paper-card dark:bg-matte-card border-l border-paper-line dark:border-matte-line flex flex-col">
+      <div class="px-5 h-14 border-b border-paper-line dark:border-matte-line flex items-center justify-between shrink-0">
+        <h3 id="drawer-note-title" class="text-sm font-bold">Catatan Baru</h3>
+        <div class="flex items-center gap-2">
+          <button id="note-pin-toggle" type="button" class="px-2.5 py-1 rounded-lg border border-paper-line dark:border-matte-line text-[11px] font-medium inline-flex items-center gap-1 transition" title="Sematkan catatan">
+            <i data-lucide="pin" class="w-3 h-3"></i><span>Sematkan</span>
+          </button>
+          <button data-close-drawer="note" type="button" class="w-8 h-8 rounded-lg hover:bg-paper-subtle dark:hover:bg-matte-subtle flex items-center justify-center">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <form id="form-note" class="flex-1 overflow-y-auto p-5 space-y-5">
+        <input id="note-id" type="hidden" />
+        <div>
+          <label class="block text-xs font-semibold mb-1.5">Judul <span class="text-red-500">*</span></label>
+          <input id="note-judul" type="text" required placeholder="Judul catatan..."
+            class="w-full px-3 py-2 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg text-sm font-medium outline-none focus:border-accent" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold mb-1.5">Isi Catatan</label>
+          <textarea id="note-isi" rows="4" placeholder="Tulis poin ringkas, rumus, link, atau pengingat..."
+            class="w-full px-3 py-2 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg text-xs leading-relaxed outline-none focus:border-accent resize-y"></textarea>
+        </div>
+
+        <!-- Checklist Builder -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold">Checklist</label>
+            <span id="note-chk-summary" class="mono-num text-[11px] text-slate-400"></span>
+          </div>
+          <div id="note-checklist-items" class="space-y-1.5"></div>
+          <div class="flex gap-2">
+            <input id="note-chk-input" type="text" placeholder="Tambah item checklist lalu tekan Enter..."
+              class="flex-1 px-3 py-1.5 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg text-xs outline-none focus:border-accent" />
+            <button id="btn-add-chk" type="button" class="px-3 py-1.5 rounded-lg border border-paper-line dark:border-matte-line hover:bg-paper-subtle dark:hover:bg-matte-subtle text-xs font-medium">
+              Tambah
+            </button>
+          </div>
+        </div>
+
+        <!-- Upload Lampiran (<= 10 MB) -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold">Lampiran Foto / File</label>
+            <span class="mono-num text-[11px] text-slate-400">Maks. 10 MB / file</span>
+          </div>
+
+          <div id="note-dropzone" class="border border-dashed border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg rounded-lg p-4 text-center cursor-pointer hover:border-accent transition">
+            <input id="note-file-input" type="file" multiple class="hidden" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip,.csv" />
+            <i data-lucide="upload-cloud" class="w-5 h-5 mx-auto text-slate-400 dark:text-zinc-500 mb-1"></i>
+            <p class="text-xs font-medium text-slate-600 dark:text-zinc-300">Pilih atau tarik file ke sini</p>
+            <p class="text-[11px] text-slate-400 dark:text-zinc-500 mt-0.5">JPG, PNG, WEBP, PDF, Office, ZIP</p>
+          </div>
+
+          <div id="note-attachments-list" class="space-y-1.5"></div>
+        </div>
+
+        <div class="pt-3 border-t border-paper-line dark:border-matte-line flex items-center gap-2">
+          <button data-close-drawer="note" type="button" class="flex-1 py-2.5 rounded-lg border border-paper-line dark:border-matte-line hover:bg-paper-subtle dark:hover:bg-matte-subtle text-xs font-semibold transition">
+            Batal
+          </button>
+          <button id="btn-save-note" type="submit" class="flex-1 py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold transition">
+            Simpan Catatan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL LIGHTBOX PREVIEW FOTO
+  ========================================================== -->
+  <div id="modal-lightbox" class="hidden fixed inset-0 z-[70] bg-slate-950/85 flex items-center justify-center p-4">
+    <button id="btn-close-lightbox" type="button" class="fixed top-4 right-4 w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center">
+      <i data-lucide="x" class="w-5 h-5"></i>
+    </button>
+    <div class="max-w-4xl max-h-[90vh] flex flex-col items-center gap-3">
+      <img id="lightbox-img" src="" alt="Preview lampiran" class="max-h-[80vh] max-w-full rounded-lg object-contain border border-white/10" />
+      <div class="flex items-center gap-3 text-xs text-zinc-200">
+        <span id="lightbox-name" class="mono-num"></span>
+        <a id="lightbox-link" href="#" target="_blank" rel="noopener noreferrer" class="underline hover:text-white">Buka asli</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL GANTI PIN
+  ========================================================== -->
+  <div id="modal-change-pin" class="hidden fixed inset-0 z-[60] bg-slate-950/45 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-paper-card dark:bg-matte-card border border-paper-line dark:border-matte-line rounded-[10px] p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">Ganti PIN Catatan</h3>
+        <button data-close-modal="change-pin" type="button" class="p-1 rounded hover:bg-paper-subtle dark:hover:bg-matte-subtle"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form id="form-change-pin" class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium mb-1">PIN Lama</label>
+          <input id="chg-old-pin" type="password" inputmode="numeric" maxlength="8" required class="w-full px-3 py-2 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg mono-num text-sm outline-none focus:border-accent" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">PIN Baru (4–8 digit)</label>
+          <input id="chg-new-pin" type="password" inputmode="numeric" maxlength="8" required class="w-full px-3 py-2 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg mono-num text-sm outline-none focus:border-accent" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Ulangi PIN Baru</label>
+          <input id="chg-confirm-pin" type="password" inputmode="numeric" maxlength="8" required class="w-full px-3 py-2 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg mono-num text-sm outline-none focus:border-accent" />
+        </div>
+        <p id="chg-pin-error" class="hidden text-xs text-red-600 dark:text-red-400 font-medium"></p>
+        <div class="flex gap-2 pt-1">
+          <button data-close-modal="change-pin" type="button" class="flex-1 py-2 rounded-lg border border-paper-line dark:border-matte-line text-xs font-semibold">Batal</button>
+          <button id="btn-chg-pin-submit" type="submit" class="flex-1 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold">Simpan PIN</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL RESET PIN (LUPA PIN)
+  ========================================================== -->
+  <div id="modal-reset-pin" class="hidden fixed inset-0 z-[60] bg-slate-950/45 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-paper-card dark:bg-matte-card border border-paper-line dark:border-matte-line rounded-[10px] p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">Reset PIN Catatan</h3>
+        <button data-close-modal="reset-pin" type="button" class="p-1 rounded hover:bg-paper-subtle dark:hover:bg-matte-subtle"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p id="reset-question-text" class="text-xs text-slate-600 dark:text-zinc-300 bg-paper-subtle dark:bg-matte-subtle px-3 py-2 rounded-lg"></p>
+      <form id="form-reset-pin" class="space-y-3">
+        <input id="reset-answer" type="text" required placeholder="Jawaban keamanan" class="w-full px-3 py-2 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg text-xs outline-none focus:border-accent" />
+        <input id="reset-new-pin" type="password" inputmode="numeric" maxlength="8" required placeholder="PIN baru (4–8 digit)" class="w-full px-3 py-2 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg mono-num text-sm outline-none focus:border-accent" />
+        <p id="reset-pin-error" class="hidden text-xs text-red-600 dark:text-red-400 font-medium"></p>
+        <div class="flex gap-2 pt-1">
+          <button data-close-modal="reset-pin" type="button" class="flex-1 py-2 rounded-lg border border-paper-line dark:border-matte-line text-xs font-semibold">Batal</button>
+          <button id="btn-reset-pin-submit" type="submit" class="flex-1 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold">Reset PIN</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL KONFIRMASI
+  ========================================================== -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-[80] bg-slate-950/45 flex items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-paper-card dark:bg-matte-card border border-paper-line dark:border-matte-line rounded-[10px] p-5 space-y-4">
+      <div class="space-y-1">
+        <h3 id="confirm-title" class="text-sm font-bold">Konfirmasi</h3>
+        <p id="confirm-msg" class="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed"></p>
+      </div>
+      <div class="flex gap-2">
+        <button id="confirm-cancel" type="button" class="flex-1 py-2 rounded-lg border border-paper-line dark:border-matte-line hover:bg-paper-subtle dark:hover:bg-matte-subtle text-xs font-semibold">Batal</button>
+        <button id="confirm-ok" type="button" class="flex-1 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================
+       KONFIGURASI SUPABASE (Ganti ANON KEY dengan milik kamu)
+    ========================================================== */
+    const DEFAULT_SUPABASE_URL = 'https://smfcjjicyjfqmwlisujt.supabase.co';
+    const DEFAULT_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNtZmNqamljeWpmcW13bGlzdWp0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3OTUyNTUsImV4cCI6MjEwOTM3MTI1NX0.WSK-jdzJegA0ZC8iwP_IKQAQFQE3jC2EI-ShjfeFDsQ';
+    const BUCKET_NAME = 'tgs-files';
+    const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+    const KEY_THEME = 'tgs_theme_v1';
+    const KEY_CACHE_TASKS = 'tgs_tasks_cache_v1';
+    const KEY_CACHE_NOTES = 'tgs_notes_local_v1';
+    const KEY_CACHE_SETTINGS = 'tgs_settings_cache_v1';
+    const KEY_LOCKOUT = 'tgs_pin_lockout_v1';
+    const KEY_NOTIF_SESSION = 'tgs_notif_sent_session_v1';
+
+    let db = null;
+    let realtimeChannel = null;
+    let activeTab = 'deadline'; // 'deadline' | 'catatan'
+    let statusFilter = 'aktif'; // 'aktif' | 'selesai' | 'semua'
+    let notesUnlocked = false;
+    let pinBuffer = '';
+    let lockoutTimer = null;
+    let countdownTimer = null;
+
+    // Draft sementara saat Drawer Catatan terbuka
+    let draftChecklist = [];
+    let draftExistingAttachments = [];
+    let draftRemovedAttachments = [];
+    let draftPendingFiles = [];
+    let draftIsPinned = false;
+
+    let state = {
+      settings: null,
+      tasks: [],
+      notes: []
+    };
+
+    /* =========================================================
+       HELPERS AMAN (Escape HTML, URL, Waktu Lokal WIB, SHA-256)
+    ========================================================== */
+    const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = Math.random() * 16 | 0;
+      return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+    }));
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function safeUrl(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      try {
+        const u = new URL(s);
+        return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : '';
+      } catch {
+        return '';
+      }
+    }
+
+    function isImageAttachment(att) {
+      if (att.type && String(att.type).toLowerCase().startsWith('image/')) return true;
+      return /\.(png|jpe?g|gif|webp|bmp)$/i.test(String(att.name || ''));
+    }
+
+    function formatBytes(bytes) {
+      const n = Number(bytes) || 0;
+      if (n < 1024) return `${n} B`;
+      if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+      return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    const pad2 = (n) => String(n).padStart(2, '0');
+
+    function formatHeaderDate() {
+      const d = new Date();
+      return d.toLocaleDateString('id-ID', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function formatLocalDateTime(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return '';
+      const dateTxt = d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+      return `${dateTxt}, ${pad2(d.getHours())}:${pad2(d.getMinutes())} WIB`;
+    }
+
+    function formatShortDate(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function toLocalDatetimeInput(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return '';
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    }
+
+    function fromLocalDatetimeInput(val) {
+      if (!val) return null;
+      const [datePart, timePart] = String(val).split('T');
+      if (!datePart || !timePart) return null;
+      const [y, m, d] = datePart.split('-').map(Number);
+      const [hh, mm] = timePart.split(':').map(Number);
+      const dt = new Date(y, m - 1, d, hh, mm, 0, 0);
+      return isNaN(dt.getTime()) ? null : dt.toISOString();
+    }
+
+    async function sha256(text) {
+      const buf = new TextEncoder().encode(String(text));
+      const hash = await crypto.subtle.digest('SHA-256', buf);
+      return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function toast(msg, type = 'info') {
+      const wrap = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const cls = type === 'error'
+        ? 'bg-red-600 text-white border-red-700'
+        : type === 'warn'
+        ? 'bg-amber-600 text-white border-amber-700'
+        : type === 'success'
+        ? 'bg-slate-900 dark:bg-emerald-600 text-white border-slate-800 dark:border-emerald-700'
+        : 'bg-slate-900 dark:bg-zinc-100 text-white dark:text-slate-900 border-slate-800';
+      el.className = `pointer-events-auto max-w-sm px-3.5 py-2.5 rounded-lg border text-xs font-medium shadow-md ${cls}`;
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => el.remove(), type === 'error' ? 4200 : 3000);
+    }
+
+    /* Custom Confirm Modal */
+    function askConfirm(title, message, okLabel = 'Hapus') {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('modal-confirm');
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-msg').textContent = message;
+        const okBtn = document.getElementById('confirm-ok');
+        const cancelBtn = document.getElementById('confirm-cancel');
+        okBtn.textContent = okLabel;
+        modal.classList.remove('hidden');
+
+        const done = (val) => {
+          modal.classList.add('hidden');
+          okBtn.removeEventListener('click', onOk);
+          cancelBtn.removeEventListener('click', onCancel);
+          modal.removeEventListener('click', onBg);
+          resolve(val);
+        };
+        const onOk = () => done(true);
+        const onCancel = () => done(false);
+        const onBg = (e) => { if (e.target === modal) done(false); };
+        okBtn.addEventListener('click', onOk);
+        cancelBtn.addEventListener('click', onCancel);
+        modal.addEventListener('click', onBg);
+      });
+    }
+
+    /* =========================================================
+       TEMA TERANG (DEFAULT ALA STITCH) / GELAP
+    ========================================================== */
+    function initTheme() {
+      const saved = localStorage.getItem(KEY_THEME) || 'light';
+      document.documentElement.classList.toggle('dark', saved === 'dark');
+    }
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem(KEY_THEME, isDark ? 'dark' : 'light');
+    }
+
+    /* =========================================================
+       NORMALISASI & CACHE LOKAL
+    ========================================================== */
+    function normalizeTask(row) {
+      return {
+        id: row.id,
+        judul: String(row.judul || ''),
+        mata_kuliah: String(row.mata_kuliah || ''),
+        deskripsi: String(row.deskripsi || ''),
+        deadline: row.deadline || null,
+        prioritas: ['tinggi', 'sedang', 'rendah'].includes(row.prioritas) ? row.prioritas : 'sedang',
+        status: ['belum', 'proses', 'selesai'].includes(row.status) ? row.status : 'belum',
+        link_pengumpulan: String(row.link_pengumpulan || ''),
+        created_at: row.created_at || new Date().toISOString(),
+        updated_at: row.updated_at || new Date().toISOString()
+      };
+    }
+
+    function normalizeNote(row) {
+      return {
+        id: row.id,
+        judul: String(row.judul || ''),
+        isi: String(row.isi || ''),
+        checklist: Array.isArray(row.checklist) ? row.checklist : [],
+        lampiran: Array.isArray(row.lampiran) ? row.lampiran : [],
+        is_pinned: Boolean(row.is_pinned),
+        created_at: row.created_at || new Date().toISOString(),
+        updated_at: row.updated_at || new Date().toISOString()
+      };
+    }
+
+    function saveLocalTasks() {
+      try { localStorage.setItem(KEY_CACHE_TASKS, JSON.stringify(state.tasks)); } catch {}
+    }
+    function saveLocalSettings() {
+      try { localStorage.setItem(KEY_CACHE_SETTINGS, JSON.stringify(state.settings)); } catch {}
+    }
+    function saveLocalNotes() {
+      if (db) return; // Saat live Supabase, catatan tidak disimpan mentah di localStorage
+      try { localStorage.setItem(KEY_CACHE_NOTES, JSON.stringify(state.notes)); } catch {}
+    }
+    function loadLocalCache() {
+      try {
+        const t = JSON.parse(localStorage.getItem(KEY_CACHE_TASKS) || '[]');
+        if (Array.isArray(t)) state.tasks = t.map(normalizeTask);
+        const s = JSON.parse(localStorage.getItem(KEY_CACHE_SETTINGS) || 'null');
+        if (s && s.notes_pin_hash) state.settings = s;
+      } catch {}
+    }
+
+    /* =========================================================
+       SUPABASE & REAL-TIME
+    ========================================================== */
+    function setConnIndicator(live) {
+      const dot = document.getElementById('conn-dot');
+      const lbl = document.getElementById('conn-label');
+      if (live) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+        dot.title = 'Terhubung Real-Time ke Supabase';
+        lbl.textContent = 'Live';
+        lbl.className = 'mono-num text-[11px] text-emerald-600 dark:text-emerald-400';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500 shrink-0';
+        dot.title = 'Mode Lokal (Anon Key belum dipasang atau koneksi gagal)';
+        lbl.textContent = 'Lokal';
+        lbl.className = 'mono-num text-[11px] text-amber-600 dark:text-amber-400';
+      }
+    }
+
+    async function initSupabase() {
+      if (!DEFAULT_SUPABASE_URL || !DEFAULT_SUPABASE_ANON_KEY || typeof supabase === 'undefined') {
+        db = null;
+        setConnIndicator(false);
+        return false;
+      }
+      try {
+        db = supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY);
+        const [tRes, sRes] = await Promise.all([
+          db.from('tgs_tasks').select('*').order('created_at', { ascending: false }),
+          db.from('tgs_settings').select('*').eq('id', 1).limit(1)
+        ]);
+        if (tRes.error) throw tRes.error;
+        if (sRes.error) throw sRes.error;
+
+        state.tasks = (tRes.data || []).map(normalizeTask);
+        state.settings = (sRes.data && sRes.data[0]) ? sRes.data[0] : null;
+        saveLocalTasks();
+        saveLocalSettings();
+
+        subscribeRealtime();
+        setConnIndicator(true);
+        return true;
+      } catch (err) {
+        console.warn('Koneksi Supabase gagal, memakai cache lokal:', err);
+        toast('Gagal konek Supabase: ' + (err.message || 'cek koneksi & Anon Key'), 'warn');
+        db = null;
+        setConnIndicator(false);
+        return false;
+      }
+    }
+
+    function subscribeRealtime() {
+      if (!db) return;
+      if (realtimeChannel) db.removeChannel(realtimeChannel);
+      realtimeChannel = db.channel('tgs-tracker-live')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tgs_tasks' }, async () => {
+          const { data, error } = await db.from('tgs_tasks').select('*').order('created_at', { ascending: false });
+          if (!error && Array.isArray(data)) {
+            state.tasks = data.map(normalizeTask);
+            saveLocalTasks();
+            renderTasksView();
+          }
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tgs_settings' }, async () => {
+          const { data, error } = await db.from('tgs_settings').select('*').eq('id', 1).limit(1);
+          if (!error && Array.isArray(data)) {
+            state.settings = data[0] || null;
+            saveLocalSettings();
+            if (activeTab === 'catatan' && !notesUnlocked) renderNotesTab();
+          }
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tgs_notes' }, async () => {
+          // Hanya fetch & render kalau Tab Catatan sedang aktif & terbuka
+          if (activeTab === 'catatan' && notesUnlocked) {
+            await fetchAndRenderNotes(true);
+          }
+        })
+        .subscribe();
+    }
+
+    /* =========================================================
+       RADAR TENGGAT, PENGINGAT 3 LAPIS & GOOGLE CALENDAR
+    ========================================================== */
+    function getUrgency(task) {
+      if (task.status === 'selesai') {
+        return { key: 'selesai', bar: '#10B981', rank: 99, countdown: 'Selesai', textCls: 'text-emerald-600 dark:text-emerald-400' };
+      }
+      if (!task.deadline) {
+        return { key: 'tanpa', bar: '#94A3B8', rank: 4, countdown: 'Tanpa tenggat', textCls: 'text-slate-500 dark:text-zinc-400' };
+      }
+      const diffMs = new Date(task.deadline).getTime() - Date.now();
+      if (isNaN(diffMs)) {
+        return { key: 'tanpa', bar: '#94A3B8', rank: 4, countdown: 'Tanpa tenggat', textCls: 'text-slate-500 dark:text-zinc-400' };
+      }
+
+      const absMin = Math.floor(Math.abs(diffMs) / 60000);
+      const days = Math.floor(absMin / (60 * 24));
+      const hours = Math.floor((absMin % (60 * 24)) / 60);
+      const mins = absMin % 60;
+
+      if (diffMs < 0) {
+        const txt = days > 0 ? `Terlewat ${days}h ${hours}j` : hours > 0 ? `Terlewat ${hours}j ${mins}m` : `Terlewat ${Math.max(1, mins)}m`;
+        return { key: 'terlewat', bar: '#DC2626', rank: 0, countdown: txt, textCls: 'text-red-600 dark:text-red-400 font-semibold' };
+      }
+      if (diffMs < 24 * 3600000) {
+        const txt = hours > 0 ? `Sisa ${hours}j ${mins}m` : `Sisa ${Math.max(1, mins)}m`;
+        return { key: 'today', bar: '#DC2626', rank: 1, countdown: txt, textCls: 'text-red-600 dark:text-red-400 font-semibold' };
+      }
+      if (diffMs < 3 * 24 * 3600000) {
+        return { key: 'soon', bar: '#D97706', rank: 2, countdown: `Sisa ${days}h ${hours}j`, textCls: 'text-amber-600 dark:text-amber-400 font-semibold' };
+      }
+      return { key: 'later', bar: '#2563EB', rank: 3, countdown: `Sisa ${days}h ${hours}j`, textCls: 'text-accent dark:text-accent-dark' };
+    }
+
+    function buildGCalUrl(task) {
+      if (!task.deadline) return '';
+      const end = new Date(task.deadline);
+      if (isNaN(end.getTime())) return '';
+      const start = new Date(end.getTime() - 60 * 60 * 1000);
+      const fmtUtc = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+      const title = task.mata_kuliah ? `[${task.mata_kuliah}] ${task.judul}` : task.judul;
+      const lines = [];
+      if (task.deskripsi) lines.push(task.deskripsi);
+      if (task.link_pengumpulan) lines.push(`Link pengumpulan: ${task.link_pengumpulan}`);
+      lines.push(`Prioritas: ${task.prioritas}`);
+      const qs = new URLSearchParams({
+        action: 'TEMPLATE',
+        text: title,
+        dates: `${fmtUtc(start)}/${fmtUtc(end)}`,
+        details: lines.join('\n\n')
+      });
+      return `https://calendar.google.com/calendar/render?${qs.toString()}`;
+    }
+
+    function sendDeadlineNotification(force = false) {
+      if (!('Notification' in window)) {
+        if (force) toast('Browser ini tidak mendukung notifikasi desktop.', 'warn');
+        return;
+      }
+      if (Notification.permission !== 'granted') return;
+      if (!force && sessionStorage.getItem(KEY_NOTIF_SESSION)) return;
+
+      const urgent = state.tasks
+        .filter(t => t.status !== 'selesai')
+        .map(t => ({ t, u: getUrgency(t) }))
+        .filter(x => x.u.key === 'terlewat' || x.u.key === 'today')
+        .sort((a, b) => new Date(a.t.deadline) - new Date(b.t.deadline));
+
+      if (!urgent.length) {
+        if (force) toast('Aman — belum ada tugas yang terlewat atau < 24 jam.');
+        return;
+      }
+      const first = urgent[0];
+      new Notification(`Pengingat Tugas (${urgent.length} mendesak)`, {
+        body: `${first.t.judul} — ${first.u.countdown}`
+      });
+      sessionStorage.setItem(KEY_NOTIF_SESSION, '1');
+      if (force) toast('Notifikasi pengingat dikirim.', 'success');
+    }
+
+    function updateNotifBtnUI() {
+      const lbl = document.getElementById('notif-label');
+      if (!('Notification' in window)) {
+        lbl.textContent = 'Pengingat';
+        return;
+      }
+      if (Notification.permission === 'granted') lbl.textContent = 'Aktif';
+      else if (Notification.permission === 'denied') lbl.textContent = 'Diblokir';
+      else lbl.textContent = 'Pengingat';
+    }
+
+    /* =========================================================
+       NAVIGASI TAB & AUTO-LOCK CATATAN
+    ========================================================== */
+    function switchTab(tab) {
+      const leavingNotes = activeTab === 'catatan' && tab !== 'catatan';
+      if (leavingNotes) lockNotesImmediate(false);
+
+      activeTab = tab;
+      document.getElementById('panel-deadline').classList.toggle('hidden', tab !== 'deadline');
+      document.getElementById('panel-catatan').classList.toggle('hidden', tab !== 'catatan');
+      document.getElementById('fab-add-task').classList.toggle('hidden', tab !== 'deadline');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tab;
+        btn.classList.toggle('border-accent', isActive);
+        btn.classList.toggle('dark:border-accent-dark', isActive);
+        btn.classList.toggle('text-slate-900', isActive);
+        btn.classList.toggle('dark:text-white', isActive);
+        btn.classList.toggle('border-transparent', !isActive);
+        btn.classList.toggle('text-slate-500', !isActive);
+        btn.classList.toggle('dark:text-zinc-400', !isActive);
+      });
+
+      if (tab === 'deadline') {
+        renderTasksView();
+      } else {
+        renderNotesTab();
+      }
+      updateTabLockIcons();
+      lucide.createIcons();
+    }
+
+    function updateTabLockIcons() {
+      const iconName = notesUnlocked ? 'unlock' : 'lock';
+      const desktop = document.getElementById('tab-notes-lock-icon');
+      const mobile = document.getElementById('tab-notes-lock-icon-mob');
+      if (desktop) desktop.innerHTML = `<i data-lucide="${iconName}" class="w-3.5 h-3.5"></i>`;
+      if (mobile) mobile.innerHTML = `<i data-lucide="${iconName}" class="w-3 h-3"></i>`;
+    }
+
+    function lockNotesImmediate(showToast = true) {
+      notesUnlocked = false;
+      pinBuffer = '';
+      clearTimeout(lockoutTimer);
+      closeDrawer('note');
+      closeModal('change-pin');
+      closeModal('reset-pin');
+      closeLightbox();
+
+      // Bersihkan isi catatan dari DOM (dan dari RAM saat live Supabase)
+      if (db) state.notes = [];
+      document.getElementById('notes-grid').innerHTML = '';
+      document.getElementById('notes-empty').classList.add('hidden');
+      document.getElementById('note-search').value = '';
+      updateTabLockIcons();
+      if (activeTab === 'catatan') renderNotesTab();
+      if (showToast) toast('Tab Catatan dikunci.');
+      lucide.createIcons();
+    }
+
+    /* =========================================================
+       RENDER TAB 1: TUGAS & DEADLINE
+    ========================================================== */
+    function renderTasksView() {
+      const nowStats = { terlewat: 0, today: 0, soon: 0, later: 0, tanpa: 0, selesai: 0 };
+      const courses = new Set();
+      let closestUrgent = null;
+
+      state.tasks.forEach(t => {
+        if (t.mata_kuliah) courses.add(t.mata_kuliah.trim());
+        const u = getUrgency(t);
+        nowStats[u.key]++;
+        if (u.key === 'terlewat' || u.key === 'today') {
+          if (!closestUrgent || new Date(t.deadline) < new Date(closestUrgent.deadline)) {
+            closestUrgent = t;
+          }
+        }
+      });
+
+      const activeTotal = state.tasks.filter(t => t.status !== 'selesai').length;
+      document.getElementById('tab-deadline-count').textContent = activeTotal;
+      document.getElementById('tab-deadline-count-mob').textContent = activeTotal;
+
+      document.getElementById('stat-overdue').textContent = nowStats.terlewat;
+      document.getElementById('stat-today').textContent = nowStats.today;
+      document.getElementById('stat-soon').textContent = nowStats.soon;
+      document.getElementById('stat-later').textContent = nowStats.later;
+      document.getElementById('stat-nodate').textContent = nowStats.tanpa;
+      document.getElementById('stat-done').textContent = nowStats.selesai;
+
+      // Update Banner Lapis 1
+      const banner = document.getElementById('alert-banner');
+      const urgentCount = nowStats.terlewat + nowStats.today;
+      if (urgentCount > 0 && closestUrgent) {
+        const parts = [];
+        if (nowStats.terlewat > 0) parts.push(`${nowStats.terlewat} terlewat`);
+        if (nowStats.today > 0) parts.push(`${nowStats.today} < 24 jam`);
+        const u = getUrgency(closestUrgent);
+        document.getElementById('alert-banner-text').textContent =
+          `${parts.join(', ')} — terdekat: ${closestUrgent.judul} (${u.countdown})`;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      // Populate Filter & Datalist Mata Kuliah
+      const courseSelect = document.getElementById('task-filter-course');
+      const prevCourse = courseSelect.value || 'all';
+      const sortedCourses = [...courses].sort((a, b) => a.localeCompare(b));
+      courseSelect.innerHTML = '<option value="all">Semua Matkul</option>' +
+        sortedCourses.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      courseSelect.value = sortedCourses.includes(prevCourse) ? prevCourse : 'all';
+
+      document.getElementById('matkul-suggestions').innerHTML =
+        sortedCourses.map(c => `<option value="${esc(c)}"></option>`).join('');
+
+      // Sub-filter style
+      document.querySelectorAll('.status-filter-btn').forEach(b => {
+        const active = b.dataset.statusFilter === statusFilter;
+        b.className = `status-filter-btn text-xs sm:text-[13px] font-semibold pb-1 border-b-2 transition ${
+          active
+            ? 'border-accent dark:border-accent-dark text-slate-900 dark:text-white'
+            : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
+        }`;
+      });
+
+      // Filter & Urutkan Radar
+      const q = document.getElementById('task-search').value.trim().toLowerCase();
+      const prio = document.getElementById('task-filter-priority').value;
+      const crs = courseSelect.value;
+
+      const prioWeight = { tinggi: 0, sedang: 1, rendah: 2 };
+      const filtered = state.tasks.filter(t => {
+        if (statusFilter === 'aktif' && t.status === 'selesai') return false;
+        if (statusFilter === 'selesai' && t.status !== 'selesai') return false;
+        if (prio !== 'all' && t.prioritas !== prio) return false;
+        if (crs !== 'all' && t.mata_kuliah.trim() !== crs) return false;
+        if (q) {
+          const hay = `${t.judul} ${t.mata_kuliah} ${t.deskripsi}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }).map(t => ({ t, u: getUrgency(t) }))
+        .sort((a, b) => {
+          if (a.u.rank !== b.u.rank) return a.u.rank - b.u.rank;
+          if (a.t.deadline && b.t.deadline) {
+            const diff = new Date(a.t.deadline) - new Date(b.t.deadline);
+            if (diff !== 0) return diff;
+          }
+          return (prioWeight[a.t.prioritas] ?? 1) - (prioWeight[b.t.prioritas] ?? 1);
+        });
+
+      const listEl = document.getElementById('task-list');
+      const emptyEl = document.getElementById('task-empty');
+      if (!filtered.length) {
+        listEl.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        document.getElementById('task-empty-text').textContent =
+          statusFilter === 'selesai' ? 'Belum ada tugas yang selesai.' : 'Tidak ada tugas yang cocok dengan filter.';
+      } else {
+        emptyEl.classList.add('hidden');
+        listEl.innerHTML = filtered.map(({ t, u }) => {
+          const isDone = t.status === 'selesai';
+          const submitHref = safeUrl(t.link_pengumpulan);
+          const gcalHref = buildGCalUrl(t);
+          const prioBadge = t.prioritas === 'tinggi'
+            ? '<span class="text-[11px] font-semibold text-red-600 dark:text-red-400">Prioritas tinggi</span>'
+            : t.prioritas === 'rendah'
+            ? '<span class="text-[11px] text-slate-400 dark:text-zinc-500">Prioritas rendah</span>'
+            : '<span class="text-[11px] text-slate-500 dark:text-zinc-400">Sedang</span>';
+
+          return `
+            <article class="flex items-start gap-3.5 px-4 py-3.5 hover:bg-paper-subtle/50 dark:hover:bg-matte-subtle/40 transition" style="border-left: 3px solid ${u.bar};">
+              <div class="pt-0.5">
+                <input type="checkbox" data-action="toggle-task" data-id="${esc(t.id)}" class="chk-box" ${isDone ? 'checked' : ''} title="${isDone ? 'Tandai belum selesai' : 'Tandai selesai'}" />
+              </div>
+
+              <div class="flex-1 min-w-0 space-y-1">
+                <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                  <h4 class="text-sm font-semibold leading-snug ${isDone ? 'line-through text-slate-400 dark:text-zinc-500' : ''}">${esc(t.judul)}</h4>
+                  ${t.mata_kuliah ? `<span class="text-[11px] font-medium px-1.5 py-0.5 rounded bg-paper-subtle dark:bg-matte-subtle text-slate-600 dark:text-zinc-300">${esc(t.mata_kuliah)}</span>` : ''}
+                  ${t.status === 'proses' ? '<span class="text-[11px] font-medium text-accent dark:text-accent-dark">Sedang dikerjakan</span>' : ''}
+                </div>
+
+                ${t.deskripsi ? `<p class="text-xs text-slate-600 dark:text-zinc-400 line-clamp-2 leading-relaxed">${esc(t.deskripsi)}</p>` : ''}
+
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[11px]">
+                  <span class="mono-num ${u.textCls}">${esc(u.countdown)}</span>
+                  ${t.deadline ? `<span class="mono-num text-slate-400 dark:text-zinc-500">${esc(formatLocalDateTime(t.deadline))}</span>` : ''}
+                  <span class="text-slate-300 dark:text-zinc-700">·</span>
+                  ${prioBadge}
+                </div>
+              </div>
+
+              <!-- Aksi Rapat -->
+              <div class="flex items-center gap-1 shrink-0 pt-0.5">
+                ${submitHref ? `
+                  <a href="${esc(submitHref)}" target="_blank" rel="noopener noreferrer" class="w-7 h-7 rounded-md hover:bg-paper-subtle dark:hover:bg-matte-subtle text-slate-500 hover:text-accent dark:text-zinc-400 dark:hover:text-accent-dark inline-flex items-center justify-center transition" title="Buka link pengumpulan">
+                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                  </a>` : ''}
+                ${gcalHref ? `
+                  <a href="${esc(gcalHref)}" target="_blank" rel="noopener noreferrer" class="w-7 h-7 rounded-md hover:bg-paper-subtle dark:hover:bg-matte-subtle text-slate-500 hover:text-accent dark:text-zinc-400 dark:hover:text-accent-dark inline-flex items-center justify-center transition" title="Simpan ke Google Calendar">
+                    <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+                  </a>` : ''}
+                <button type="button" data-action="edit-task" data-id="${esc(t.id)}" class="w-7 h-7 rounded-md hover:bg-paper-subtle dark:hover:bg-matte-subtle text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white inline-flex items-center justify-center transition" title="Edit tugas">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" data-action="delete-task" data-id="${esc(t.id)}" class="w-7 h-7 rounded-md hover:bg-red-50 dark:hover:bg-red-950/40 text-slate-400 hover:text-red-600 dark:hover:text-red-400 inline-flex items-center justify-center transition" title="Hapus tugas">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </article>`;
+        }).join('');
+      }
+      lucide.createIcons();
+    }
+
+    /* =========================================================
+       CRUD TUGAS (DRAWER)
+    ========================================================== */
+    function openDrawer(kind) {
+      const el = document.getElementById(`drawer-${kind}`);
+      el.classList.remove('hidden');
+      requestAnimationFrame(() => el.classList.add('drawer-open'));
+    }
+    function closeDrawer(kind) {
+      const el = document.getElementById(`drawer-${kind}`);
+      el.classList.remove('drawer-open');
+      setTimeout(() => el.classList.add('hidden'), 210);
+    }
+
+    function openTaskDrawer(taskId = null) {
+      const form = document.getElementById('form-task');
+      form.reset();
+      document.getElementById('task-id').value = taskId || '';
+
+      if (taskId) {
+        const t = state.tasks.find(x => x.id === taskId);
+        if (!t) return;
+        document.getElementById('drawer-task-title').textContent = 'Edit Tugas';
+        document.getElementById('task-judul').value = t.judul;
+        document.getElementById('task-matkul').value = t.mata_kuliah;
+        document.getElementById('task-prioritas').value = t.prioritas;
+        document.getElementById('task-deadline').value = toLocalDatetimeInput(t.deadline);
+        document.getElementById('task-status').value = t.status;
+        document.getElementById('task-link').value = t.link_pengumpulan;
+        document.getElementById('task-deskripsi').value = t.deskripsi;
+      } else {
+        document.getElementById('drawer-task-title').textContent = 'Tambah Tugas';
+        document.getElementById('task-prioritas').value = 'sedang';
+        document.getElementById('task-status').value = 'belum';
+      }
+      openDrawer('task');
+      setTimeout(() => document.getElementById('task-judul').focus(), 200);
+      lucide.createIcons();
+    }
+
+    let isSavingTask = false;
+    document.getElementById('form-task').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (isSavingTask) return;
+
+      const id = document.getElementById('task-id').value;
+      const judul = document.getElementById('task-judul').value.trim();
+      const linkRaw = document.getElementById('task-link').value.trim();
+      if (!judul) return toast('Judul tugas wajib diisi.', 'error');
+      if (linkRaw && !safeUrl(linkRaw)) return toast('Link pengumpulan harus diawali http:// atau https://', 'error');
+
+      const payload = {
+        judul,
+        mata_kuliah: document.getElementById('task-matkul').value.trim(),
+        prioritas: document.getElementById('task-prioritas').value,
+        deadline: fromLocalDatetimeInput(document.getElementById('task-deadline').value),
+        status: document.getElementById('task-status').value,
+        link_pengumpulan: linkRaw,
+        deskripsi: document.getElementById('task-deskripsi').value.trim()
+      };
+
+      const btn = document.getElementById('btn-save-task');
+      isSavingTask = true;
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+
+      try {
+        if (id) {
+          if (db) {
+            const { data, error } = await db.from('tgs_tasks').update(payload).eq('id', id).select().single();
+            if (error) throw error;
+            const idx = state.tasks.findIndex(x => x.id === id);
+            if (idx >= 0) state.tasks[idx] = normalizeTask(data);
+          } else {
+            const idx = state.tasks.findIndex(x => x.id === id);
+            if (idx >= 0) state.tasks[idx] = normalizeTask({ ...state.tasks[idx], ...payload, updated_at: new Date().toISOString() });
+          }
+          toast('Tugas diperbarui.', 'success');
+        } else {
+          const newId = uid();
+          if (db) {
+            const { data, error } = await db.from('tgs_tasks').insert({ id: newId, ...payload }).select().single();
+            if (error) throw error;
+            state.tasks.unshift(normalizeTask(data));
+          } else {
+            state.tasks.unshift(normalizeTask({ id: newId, ...payload }));
+          }
+          toast('Tugas ditambahkan.', 'success');
+        }
+        saveLocalTasks();
+        closeDrawer('task');
+        renderTasksView();
+      } catch (err) {
+        console.error(err);
+        toast('Gagal menyimpan tugas: ' + (err.message || 'error'), 'error');
+      } finally {
+        isSavingTask = false;
+        btn.disabled = false;
+        btn.textContent = 'Simpan Tugas';
+      }
+    });
+
+    async function toggleTaskStatus(id, checkboxEl) {
+      const task = state.tasks.find(t => t.id === id);
+      if (!task) return;
+      const oldStatus = task.status;
+      const newStatus = checkboxEl.checked ? 'selesai' : 'belum';
+      checkboxEl.disabled = true;
+      task.status = newStatus;
+
+      try {
+        if (db) {
+          const { error } = await db.from('tgs_tasks').update({ status: newStatus }).eq('id', id);
+          if (error) throw error;
+        }
+        saveLocalTasks();
+        renderTasksView();
+      } catch (err) {
+        task.status = oldStatus;
+        checkboxEl.checked = (oldStatus === 'selesai');
+        checkboxEl.disabled = false;
+        toast('Gagal mengubah status: ' + (err.message || 'error'), 'error');
+      }
+    }
+
+    async function deleteTask(id) {
+      const task = state.tasks.find(t => t.id === id);
+      if (!task) return;
+      const ok = await askConfirm('Hapus Tugas', `Hapus "${task.judul}" secara permanen?`, 'Hapus');
+      if (!ok) return;
+
+      try {
+        if (db) {
+          const { error } = await db.from('tgs_tasks').delete().eq('id', id);
+          if (error) throw error;
+        }
+        state.tasks = state.tasks.filter(t => t.id !== id);
+        saveLocalTasks();
+        renderTasksView();
+        toast('Tugas dihapus.');
+      } catch (err) {
+        toast('Gagal menghapus tugas: ' + (err.message || 'error'), 'error');
+      }
+    }
+
+    /* =========================================================
+       TAB 2: KEAMANAN PIN CATATAN
+    ========================================================== */
+    function getLockout() {
+      try {
+        const d = JSON.parse(localStorage.getItem(KEY_LOCKOUT) || '{}');
+        return { fails: Number(d.fails) || 0, until: Number(d.until) || 0 };
+      } catch {
+        return { fails: 0, until: 0 };
+      }
+    }
+    function setLockout(fails, until) {
+      try { localStorage.setItem(KEY_LOCKOUT, JSON.stringify({ fails, until })); } catch {}
+    }
+
+    function renderNotesTab() {
+      const setupEl = document.getElementById('notes-pin-setup');
+      const lockEl = document.getElementById('notes-pin-lock');
+      const workEl = document.getElementById('notes-workspace');
+
+      if (!state.settings || !state.settings.notes_pin_hash) {
+        setupEl.classList.remove('hidden');
+        lockEl.classList.add('hidden');
+        workEl.classList.add('hidden');
+        return;
+      }
+      if (!notesUnlocked) {
+        setupEl.classList.add('hidden');
+        lockEl.classList.remove('hidden');
+        workEl.classList.add('hidden');
+        renderPinDots();
+        updateCooldownUI();
+        return;
+      }
+      setupEl.classList.add('hidden');
+      lockEl.classList.add('hidden');
+      workEl.classList.remove('hidden');
+    }
+
+    function renderPinDots() {
+      const wrap = document.getElementById('pin-dots');
+      wrap.innerHTML = '';
+      for (let i = 0; i < 8; i++) {
+        const filled = i < pinBuffer.length;
+        const dot = document.createElement('span');
+        dot.className = filled
+          ? 'w-3 h-3 rounded-full bg-accent dark:bg-accent-dark transition-transform scale-110'
+          : i < 4
+          ? 'w-3 h-3 rounded-full border-2 border-slate-400 dark:border-zinc-500'
+          : 'w-3 h-3 rounded-full border-[1.5px] border-dashed border-slate-300 dark:border-zinc-700';
+        wrap.appendChild(dot);
+      }
+    }
+
+    function updateCooldownUI() {
+      clearTimeout(lockoutTimer);
+      const errEl = document.getElementById('pin-error');
+      const lo = getLockout();
+      if (Date.now() < lo.until) {
+        const secs = Math.ceil((lo.until - Date.now()) / 1000);
+        errEl.textContent = `Terlalu banyak percobaan. Tunggu ${secs} detik.`;
+        lockoutTimer = setTimeout(updateCooldownUI, 500);
+      } else if (errEl.textContent.startsWith('Terlalu banyak')) {
+        errEl.textContent = '';
+      }
+    }
+
+    function pinPress(key) {
+      const lo = getLockout();
+      if (Date.now() < lo.until) { updateCooldownUI(); return; }
+      if (key === 'back') {
+        pinBuffer = pinBuffer.slice(0, -1);
+        renderPinDots();
+        return;
+      }
+      if (key === 'enter') {
+        verifyNotesPin();
+        return;
+      }
+      if (/^\d$/.test(key) && pinBuffer.length < 8) {
+        pinBuffer += key;
+        document.getElementById('pin-error').textContent = '';
+        renderPinDots();
+      }
+    }
+
+    async function verifyNotesPin() {
+      const lo = getLockout();
+      if (Date.now() < lo.until) { updateCooldownUI(); return; }
+      const errEl = document.getElementById('pin-error');
+      if (pinBuffer.length < 4) {
+        errEl.textContent = 'Minimal 4 digit PIN.';
+        return;
+      }
+      const hashed = await sha256(pinBuffer);
+      if (state.settings && hashed === state.settings.notes_pin_hash) {
+        setLockout(0, 0);
+        pinBuffer = '';
+        notesUnlocked = true;
+        updateTabLockIcons();
+        renderNotesTab();
+        await fetchAndRenderNotes(false);
+        lucide.createIcons();
+      } else {
+        const nextFails = lo.fails + 1;
+        pinBuffer = '';
+        renderPinDots();
+        const card = document.getElementById('notes-lock-card');
+        card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+        if (nextFails >= 5) {
+          setLockout(0, Date.now() + 30000);
+          updateCooldownUI();
+        } else {
+          setLockout(nextFails, 0);
+          errEl.textContent = `PIN salah (${nextFails}/5).`;
+        }
+      }
+    }
+
+    /* Setup PIN pertama kali */
+    document.getElementById('form-pin-setup').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pin = document.getElementById('setup-pin').value.trim();
+      const conf = document.getElementById('setup-pin-confirm').value.trim();
+      const q = document.getElementById('setup-question').value.trim();
+      const ans = document.getElementById('setup-answer').value.trim().toLowerCase();
+      const errEl = document.getElementById('setup-pin-error');
+
+      if (!/^\d{4,8}$/.test(pin)) {
+        errEl.textContent = 'PIN harus berupa 4–8 digit angka.'; errEl.classList.remove('hidden'); return;
+      }
+      if (pin !== conf) {
+        errEl.textContent = 'Konfirmasi PIN tidak sama.'; errEl.classList.remove('hidden'); return;
+      }
+      if (!q || !ans) {
+        errEl.textContent = 'Pertanyaan dan jawaban keamanan wajib diisi.'; errEl.classList.remove('hidden'); return;
+      }
+      errEl.classList.add('hidden');
+
+      const btn = document.getElementById('btn-setup-pin-submit');
+      btn.disabled = true; btn.textContent = 'Menyimpan...';
+      try {
+        const settingsRow = {
+          id: 1,
+          notes_pin_hash: await sha256(pin),
+          security_question: q,
+          security_answer_hash: await sha256(ans)
+        };
+        if (db) {
+          const { data, error } = await db.from('tgs_settings').upsert(settingsRow, { onConflict: 'id' }).select().single();
+          if (error) throw error;
+          state.settings = data;
+        } else {
+          state.settings = { ...settingsRow, updated_at: new Date().toISOString() };
+        }
+        saveLocalSettings();
+        document.getElementById('form-pin-setup').reset();
+        notesUnlocked = true;
+        updateTabLockIcons();
+        renderNotesTab();
+        await fetchAndRenderNotes(false);
+        toast('PIN Catatan aktif.', 'success');
+      } catch (err) {
+        errEl.textContent = 'Gagal menyimpan PIN: ' + (err.message || 'error');
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false; btn.textContent = 'Simpan PIN & Buka Catatan';
+        lucide.createIcons();
+      }
+    });
+
+    /* Modal helpers */
+    function openModal(name) {
+      document.getElementById(`modal-${name}`).classList.remove('hidden');
+    }
+    function closeModal(name) {
+      const m = document.getElementById(`modal-${name}`);
+      m.classList.add('hidden');
+      if (name === 'change-pin') {
+        document.getElementById('form-change-pin').reset();
+        document.getElementById('chg-pin-error').classList.add('hidden');
+      }
+      if (name === 'reset-pin') {
+        document.getElementById('form-reset-pin').reset();
+        document.getElementById('reset-pin-error').classList.add('hidden');
+      }
+    }
+
+    /* Ganti PIN */
+    document.getElementById('form-change-pin').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const oldP = document.getElementById('chg-old-pin').value.trim();
+      const newP = document.getElementById('chg-new-pin').value.trim();
+      const confP = document.getElementById('chg-confirm-pin').value.trim();
+      const errEl = document.getElementById('chg-pin-error');
+
+      if (await sha256(oldP) !== state.settings?.notes_pin_hash) {
+        errEl.textContent = 'PIN lama tidak sesuai.'; errEl.classList.remove('hidden'); return;
+      }
+      if (!/^\d{4,8}$/.test(newP)) {
+        errEl.textContent = 'PIN baru harus 4–8 digit angka.'; errEl.classList.remove('hidden'); return;
+      }
+      if (newP !== confP) {
+        errEl.textContent = 'Ulangi PIN baru tidak cocok.'; errEl.classList.remove('hidden'); return;
+      }
+      errEl.classList.add('hidden');
+      const btn = document.getElementById('btn-chg-pin-submit');
+      btn.disabled = true;
+      try {
+        const newHash = await sha256(newP);
+        if (db) {
+          const { data, error } = await db.from('tgs_settings').update({ notes_pin_hash: newHash }).eq('id', 1).select().single();
+          if (error) throw error;
+          state.settings = data;
+        } else {
+          state.settings.notes_pin_hash = newHash;
+        }
+        saveLocalSettings();
+        closeModal('change-pin');
+        toast('PIN Catatan diperbarui.', 'success');
+      } catch (err) {
+        errEl.textContent = 'Gagal memperbarui PIN: ' + (err.message || 'error');
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    /* Reset PIN (Lupa PIN) */
+    document.getElementById('form-reset-pin').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const ans = document.getElementById('reset-answer').value.trim().toLowerCase();
+      const newP = document.getElementById('reset-new-pin').value.trim();
+      const errEl = document.getElementById('reset-pin-error');
+
+      if (!/^\d{4,8}$/.test(newP)) {
+        errEl.textContent = 'PIN baru harus 4–8 digit angka.'; errEl.classList.remove('hidden'); return;
+      }
+      if (await sha256(ans) !== state.settings?.security_answer_hash) {
+        errEl.textContent = 'Jawaban keamanan salah.'; errEl.classList.remove('hidden'); return;
+      }
+      errEl.classList.add('hidden');
+      const btn = document.getElementById('btn-reset-pin-submit');
+      btn.disabled = true;
+      try {
+        const newHash = await sha256(newP);
+        if (db) {
+          const { data, error } = await db.from('tgs_settings').update({ notes_pin_hash: newHash }).eq('id', 1).select().single();
+          if (error) throw error;
+          state.settings = data;
+        } else {
+          state.settings.notes_pin_hash = newHash;
+        }
+        saveLocalSettings();
+        setLockout(0, 0);
+        pinBuffer = '';
+        closeModal('reset-pin');
+        renderPinDots();
+        toast('PIN berhasil direset. Silakan masuk dengan PIN baru.', 'success');
+      } catch (err) {
+        errEl.textContent = 'Gagal reset PIN: ' + (err.message || 'error');
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    /* =========================================================
+       CATATAN: FETCH, RENDER, CHECKLIST INTERAKTIF & LAMPIRAN
+    ========================================================== */
+    async function fetchAndRenderNotes(silent = false) {
+      if (!notesUnlocked) return;
+      const loadingEl = document.getElementById('notes-loading');
+      if (!silent) loadingEl.classList.remove('hidden');
+
+      try {
+        if (db) {
+          const { data, error } = await db.from('tgs_notes').select('*')
+            .order('is_pinned', { ascending: false })
+            .order('updated_at', { ascending: false });
+          if (error) throw error;
+          if (!notesUnlocked) return; // Dicek ulang jika user keburu pindah tab
+          state.notes = (data || []).map(normalizeNote);
+        } else {
+          const local = JSON.parse(localStorage.getItem(KEY_CACHE_NOTES) || '[]');
+          state.notes = Array.isArray(local) ? local.map(normalizeNote) : [];
+        }
+        renderNotesGrid();
+      } catch (err) {
+        toast('Gagal memuat catatan: ' + (err.message || 'error'), 'error');
+      } finally {
+        loadingEl.classList.add('hidden');
+      }
+    }
+
+    function renderNotesGrid() {
+      if (!notesUnlocked || activeTab !== 'catatan') return;
+      const q = document.getElementById('note-search').value.trim().toLowerCase();
+      const sorted = [...state.notes]
+        .filter(n => {
+          if (!q) return true;
+          const chkText = n.checklist.map(i => i.text).join(' ');
+          return `${n.judul} ${n.isi} ${chkText}`.toLowerCase().includes(q);
+        })
+        .sort((a, b) => {
+          if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
+          return new Date(b.updated_at) - new Date(a.updated_at);
+        });
+
+      const grid = document.getElementById('notes-grid');
+      const empty = document.getElementById('notes-empty');
+      if (!sorted.length) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        lucide.createIcons();
+        return;
+      }
+      empty.classList.add('hidden');
+
+      grid.innerHTML = sorted.map(n => {
+        const doneCount = n.checklist.filter(i => i.done).length;
+        const imgAtts = n.lampiran.filter(a => isImageAttachment(a) && safeUrl(a.url));
+        const fileAtts = n.lampiran.filter(a => !isImageAttachment(a) && safeUrl(a.url));
+
+        const imgsHtml = imgAtts.length ? `
+          <div class="grid ${imgAtts.length === 1 ? 'grid-cols-1' : 'grid-cols-2'} gap-1.5">
+            ${imgAtts.slice(0, 4).map(a => `
+              <button type="button" data-action="preview-img" data-url="${esc(safeUrl(a.url))}" data-name="${esc(a.name)}" class="block overflow-hidden rounded-md border border-paper-line dark:border-matte-line bg-paper-subtle dark:bg-matte-subtle aspect-[4/3]">
+                <img src="${esc(safeUrl(a.url))}" alt="${esc(a.name)}" loading="lazy" class="w-full h-full object-cover hover:scale-105 transition duration-200" />
+              </button>
+            `).join('')}
+          </div>` : '';
+
+        const filesHtml = fileAtts.length ? `
+          <div class="space-y-1">
+            ${fileAtts.map(a => `
+              <a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg hover:border-accent text-[11px] transition">
+                <span class="inline-flex items-center gap-1.5 min-w-0">
+                  <i data-lucide="paperclip" class="w-3 h-3 text-slate-400 shrink-0"></i>
+                  <span class="truncate font-medium">${esc(a.name)}</span>
+                </span>
+                <span class="mono-num text-[10px] text-slate-400 shrink-0">${formatBytes(a.size)}</span>
+              </a>
+            `).join('')}
+          </div>` : '';
+
+        const chkHtml = n.checklist.length ? `
+          <div class="space-y-1.5">
+            ${n.checklist.map((item, idx) => `
+              <label class="flex items-start gap-2 text-xs cursor-pointer">
+                <input type="checkbox" class="chk-box mt-0.5" data-action="toggle-note-chk" data-note-id="${esc(n.id)}" data-idx="${idx}" ${item.done ? 'checked' : ''} />
+                <span class="leading-snug ${item.done ? 'line-through text-slate-400 dark:text-zinc-500' : 'text-slate-700 dark:text-zinc-200'}">${esc(item.text)}</span>
+              </label>
+            `).join('')}
+          </div>` : '';
+
+        return `
+          <article class="bg-paper-card dark:bg-matte-card border ${n.is_pinned ? 'border-accent/50 dark:border-accent-dark/50' : 'border-paper-line dark:border-matte-line'} rounded-[10px] flex flex-col overflow-hidden">
+            <div class="p-4 space-y-3 flex-1">
+              <div class="flex items-start justify-between gap-2">
+                <h4 class="text-sm font-bold leading-snug break-words">${esc(n.judul)}</h4>
+                <button type="button" data-action="toggle-pin" data-id="${esc(n.id)}" class="p-1 rounded-md hover:bg-paper-subtle dark:hover:bg-matte-subtle shrink-0 ${n.is_pinned ? 'text-accent dark:text-accent-dark' : 'text-slate-300 dark:text-zinc-600 hover:text-slate-600'}" title="${n.is_pinned ? 'Lepas sematan' : 'Sematkan'}">
+                  <i data-lucide="pin" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+
+              ${n.isi ? `<p class="text-xs text-slate-600 dark:text-zinc-300 whitespace-pre-line leading-relaxed break-words">${esc(n.isi)}</p>` : ''}
+              ${chkHtml}
+              ${imgsHtml}
+              ${filesHtml}
+            </div>
+
+            <div class="px-4 py-2.5 border-t border-paper-line dark:border-matte-line bg-paper-subtle/40 dark:bg-matte-subtle/30 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 mono-num text-[10px] text-slate-500 dark:text-zinc-400">
+                <span>${esc(formatShortDate(n.updated_at))}</span>
+                ${n.checklist.length ? `<span>· ${doneCount}/${n.checklist.length}</span>` : ''}
+                ${n.lampiran.length ? `<span>· ${n.lampiran.length} file</span>` : ''}
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" data-action="edit-note" data-id="${esc(n.id)}" class="w-7 h-7 rounded-md hover:bg-paper-card dark:hover:bg-matte-card text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white inline-flex items-center justify-center" title="Edit catatan">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" data-action="delete-note" data-id="${esc(n.id)}" class="w-7 h-7 rounded-md hover:bg-red-50 dark:hover:bg-red-950/40 text-slate-400 hover:text-red-600 dark:hover:text-red-400 inline-flex items-center justify-center" title="Hapus catatan">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          </article>`;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    async function toggleNoteChecklistOnCard(noteId, idx, chkEl) {
+      const note = state.notes.find(n => n.id === noteId);
+      if (!note || !note.checklist[idx]) return;
+      const oldVal = Boolean(note.checklist[idx].done);
+      chkEl.disabled = true;
+      const updated = note.checklist.map((item, i) => i === idx ? { ...item, done: chkEl.checked } : item);
+      note.checklist = updated;
+
+      try {
+        if (db) {
+          const { error } = await db.from('tgs_notes').update({ checklist: updated }).eq('id', noteId);
+          if (error) throw error;
+        }
+        note.updated_at = new Date().toISOString();
+        saveLocalNotes();
+        renderNotesGrid();
+      } catch (err) {
+        note.checklist[idx].done = oldVal;
+        chkEl.checked = oldVal;
+        chkEl.disabled = false;
+        toast('Gagal memperbarui checklist: ' + (err.message || 'error'), 'error');
+      }
+    }
+
+    async function togglePinNote(noteId) {
+      const note = state.notes.find(n => n.id === noteId);
+      if (!note) return;
+      const next = !note.is_pinned;
+      note.is_pinned = next;
+      try {
+        if (db) {
+          const { error } = await db.from('tgs_notes').update({ is_pinned: next }).eq('id', noteId);
+          if (error) throw error;
+        }
+        saveLocalNotes();
+        renderNotesGrid();
+      } catch (err) {
+        note.is_pinned = !next;
+        toast('Gagal mengubah pin: ' + (err.message || 'error'), 'error');
+      }
+    }
+
+    async function deleteNote(noteId) {
+      const note = state.notes.find(n => n.id === noteId);
+      if (!note) return;
+      const ok = await askConfirm('Hapus Catatan', `Hapus "${note.judul}" beserta semua lampirannya?`, 'Hapus');
+      if (!ok) return;
+
+      try {
+        if (db) {
+          const paths = note.lampiran.map(a => a.path).filter(Boolean);
+          const { error } = await db.from('tgs_notes').delete().eq('id', noteId);
+          if (error) throw error;
+          if (paths.length) {
+            const stRes = await db.storage.from(BUCKET_NAME).remove(paths);
+            if (stRes.error) console.warn('Gagal hapus file fisik:', stRes.error);
+          }
+        }
+        state.notes = state.notes.filter(n => n.id !== noteId);
+        saveLocalNotes();
+        renderNotesGrid();
+        toast('Catatan dihapus.');
+      } catch (err) {
+        toast('Gagal menghapus catatan: ' + (err.message || 'error'), 'error');
+      }
+    }
+
+    /* =========================================================
+       DRAWER CATATAN (CHECKLIST & UPLOAD FILE MAKS. 10 MB)
+    ========================================================== */
+    function updatePinToggleUI() {
+      const btn = document.getElementById('note-pin-toggle');
+      btn.className = draftIsPinned
+        ? 'px-2.5 py-1 rounded-lg border border-accent bg-accent/10 text-accent dark:text-accent-dark text-[11px] font-semibold inline-flex items-center gap-1 transition'
+        : 'px-2.5 py-1 rounded-lg border border-paper-line dark:border-matte-line text-slate-600 dark:text-zinc-300 text-[11px] font-medium inline-flex items-center gap-1 transition';
+    }
+
+    function openNoteDrawer(noteId = null) {
+      document.getElementById('form-note').reset();
+      document.getElementById('note-id').value = noteId || '';
+      draftRemovedAttachments = [];
+      draftPendingFiles = [];
+
+      if (noteId) {
+        const n = state.notes.find(x => x.id === noteId);
+        if (!n) return;
+        document.getElementById('drawer-note-title').textContent = 'Edit Catatan';
+        document.getElementById('note-judul').value = n.judul;
+        document.getElementById('note-isi').value = n.isi;
+        draftChecklist = n.checklist.map(i => ({ text: String(i.text || ''), done: Boolean(i.done) }));
+        draftExistingAttachments = n.lampiran.map(a => ({ ...a }));
+        draftIsPinned = n.is_pinned;
+      } else {
+        document.getElementById('drawer-note-title').textContent = 'Catatan Baru';
+        draftChecklist = [];
+        draftExistingAttachments = [];
+        draftIsPinned = false;
+      }
+      updatePinToggleUI();
+      renderDraftChecklist();
+      renderDraftAttachments();
+      openDrawer('note');
+      setTimeout(() => document.getElementById('note-judul').focus(), 200);
+      lucide.createIcons();
+    }
+
+    function renderDraftChecklist() {
+      const wrap = document.getElementById('note-checklist-items');
+      const sum = document.getElementById('note-chk-summary');
+      const done = draftChecklist.filter(i => i.done).length;
+      sum.textContent = draftChecklist.length ? `${done}/${draftChecklist.length} selesai` : '';
+      wrap.innerHTML = draftChecklist.map((item, idx) => `
+        <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg">
+          <input type="checkbox" class="chk-box" data-draft-chk-toggle="${idx}" ${item.done ? 'checked' : ''} />
+          <input type="text" value="${esc(item.text)}" data-draft-chk-text="${idx}" class="flex-1 bg-transparent text-xs outline-none ${item.done ? 'line-through text-slate-400' : ''}" />
+          <button type="button" data-draft-chk-del="${idx}" class="p-1 text-slate-400 hover:text-red-500" title="Hapus item">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function addChecklistItem() {
+      const inp = document.getElementById('note-chk-input');
+      const val = inp.value.trim();
+      if (!val) return;
+      draftChecklist.push({ text: val, done: false });
+      inp.value = '';
+      renderDraftChecklist();
+    }
+
+    function renderDraftAttachments() {
+      const wrap = document.getElementById('note-attachments-list');
+      const rows = [];
+
+      draftExistingAttachments.forEach((a, idx) => {
+        rows.push(`
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-paper-line dark:border-matte-line bg-paper-bg dark:bg-matte-bg text-xs">
+            <span class="inline-flex items-center gap-2 min-w-0">
+              <i data-lucide="${isImageAttachment(a) ? 'image' : 'file'}" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+              <span class="truncate">${esc(a.name)}</span>
+              <span class="mono-num text-[10px] text-slate-400 shrink-0">${formatBytes(a.size)}</span>
+            </span>
+            <button type="button" data-remove-existing="${idx}" class="p-1 text-slate-400 hover:text-red-500 shrink-0" title="Hapus lampiran">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>`);
+      });
+
+      draftPendingFiles.forEach((f, idx) => {
+        rows.push(`
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-accent/40 bg-accent/5 text-xs">
+            <span class="inline-flex items-center gap-2 min-w-0">
+              <i data-lucide="upload" class="w-3.5 h-3.5 text-accent shrink-0"></i>
+              <span class="truncate">${esc(f.name)}</span>
+              <span class="mono-num text-[10px] text-slate-500 shrink-0">${formatBytes(f.size)} · baru</span>
+            </span>
+            <button type="button" data-remove-pending="${idx}" class="p-1 text-slate-400 hover:text-red-500 shrink-0" title="Batalkan">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>`);
+      });
+
+      wrap.innerHTML = rows.join('');
+      lucide.createIcons();
+    }
+
+    function queueFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      if (!db) {
+        toast('Lampiran file membutuhkan koneksi Supabase (bucket tgs-files).', 'warn');
+        return;
+      }
+      files.forEach(file => {
+        if (file.size > MAX_FILE_BYTES) {
+          toast(`"${file.name}" melebihi batas 10 MB (${formatBytes(file.size)}).`, 'error');
+          return;
+        }
+        draftPendingFiles.push(file);
+      });
+      renderDraftAttachments();
+    }
+
+    let isSavingNote = false;
+    document.getElementById('form-note').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (isSavingNote) return;
+
+      const existingId = document.getElementById('note-id').value;
+      const noteId = existingId || uid();
+      const judul = document.getElementById('note-judul').value.trim();
+      const isi = document.getElementById('note-isi').value.trim();
+      if (!judul) return toast('Judul catatan wajib diisi.', 'error');
+
+      const cleanChecklist = draftChecklist
+        .map(i => ({ text: String(i.text || '').trim(), done: Boolean(i.done) }))
+        .filter(i => i.text.length > 0);
+
+      const btn = document.getElementById('btn-save-note');
+      isSavingNote = true;
+      btn.disabled = true;
+      btn.textContent = draftPendingFiles.length ? 'Mengunggah...' : 'Menyimpan...';
+
+      const newlyUploadedPaths = [];
+      try {
+        const uploadedMeta = [];
+        if (db && draftPendingFiles.length) {
+          for (const file of draftPendingFiles) {
+            const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+            const path = `${noteId}/${Date.now()}-${safeName}`;
+            const upRes = await db.storage.from(BUCKET_NAME).upload(path, file, {
+              cacheControl: '3600',
+              upsert: false,
+              contentType: file.type || undefined
+            });
+            if (upRes.error) throw new Error(`Upload "${file.name}" gagal: ${upRes.error.message}`);
+            newlyUploadedPaths.push(path);
+            const { data: pub } = db.storage.from(BUCKET_NAME).getPublicUrl(path);
+            uploadedMeta.push({
+              name: file.name,
+              path,
+              url: pub.publicUrl,
+              size: file.size,
+              type: file.type || ''
+            });
+          }
+        }
+
+        const finalAttachments = [...draftExistingAttachments, ...uploadedMeta];
+        const payload = {
+          judul,
+          isi,
+          checklist: cleanChecklist,
+          lampiran: finalAttachments,
+          is_pinned: draftIsPinned
+        };
+
+        if (existingId) {
+          if (db) {
+            const { data, error } = await db.from('tgs_notes').update(payload).eq('id', noteId).select().single();
+            if (error) throw error;
+            const idx = state.notes.findIndex(x => x.id === noteId);
+            if (idx >= 0) state.notes[idx] = normalizeNote(data);
+            // Hapus file lama dari Storage setelah DB sukses terupdate
+            if (draftRemovedAttachments.length) {
+              const delRes = await db.storage.from(BUCKET_NAME).remove(draftRemovedAttachments);
+              if (delRes.error) console.warn('Gagal hapus file lama:', delRes.error);
+            }
+          } else {
+            const idx = state.notes.findIndex(x => x.id === noteId);
+            if (idx >= 0) state.notes[idx] = normalizeNote({ ...state.notes[idx], ...payload, updated_at: new Date().toISOString() });
+          }
+          toast('Catatan diperbarui.', 'success');
+        } else {
+          if (db) {
+            const { data, error } = await db.from('tgs_notes').insert({ id: noteId, ...payload }).select().single();
+            if (error) throw error;
+            state.notes.unshift(normalizeNote(data));
+          } else {
+            state.notes.unshift(normalizeNote({ id: noteId, ...payload }));
+          }
+          toast('Catatan disimpan.', 'success');
+        }
+
+        saveLocalNotes();
+        closeDrawer('note');
+        renderNotesGrid();
+      } catch (err) {
+        // Bersihkan file yang terlanjur terunggah bila insert/update DB gagal
+        if (db && newlyUploadedPaths.length) {
+          await db.storage.from(BUCKET_NAME).remove(newlyUploadedPaths).catch(() => {});
+        }
+        toast('Gagal menyimpan catatan: ' + (err.message || 'error'), 'error');
+      } finally {
+        isSavingNote = false;
+        btn.disabled = false;
+        btn.textContent = 'Simpan Catatan';
+      }
+    });
+
+    /* Lightbox Foto */
+    function openLightbox(url, name) {
+      document.getElementById('lightbox-img').src = url;
+      document.getElementById('lightbox-name').textContent = name || '';
+      document.getElementById('lightbox-link').href = url;
+      document.getElementById('modal-lightbox').classList.remove('hidden');
+      lucide.createIcons();
+    }
+    function closeLightbox() {
+      document.getElementById('modal-lightbox').classList.add('hidden');
+      document.getElementById('lightbox-img').src = '';
+    }
+
+    /* =========================================================
+       EVENT LISTENERS (DELEGATION — AMAN DARI QUOTE BUG)
+    ========================================================== */
+    function bindEvents() {
+      document.getElementById('btn-theme').addEventListener('click', toggleTheme);
+
+      document.getElementById('btn-notif').addEventListener('click', async () => {
+        if (!('Notification' in window)) return toast('Browser tidak mendukung notifikasi.', 'warn');
+        if (Notification.permission === 'granted') {
+          sendDeadlineNotification(true);
+        } else if (Notification.permission === 'denied') {
+          toast('Izin notifikasi diblokir. Aktifkan lewat setelan situs browser.', 'warn');
+        } else {
+          const res = await Notification.requestPermission();
+          updateNotifBtnUI();
+          if (res === 'granted') sendDeadlineNotification(true);
+        }
+      });
+
+      document.getElementById('btn-alert-view').addEventListener('click', () => {
+        statusFilter = 'aktif';
+        if (activeTab !== 'deadline') switchTab('deadline');
+        else renderTasksView();
+      });
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.querySelectorAll('.status-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          statusFilter = btn.dataset.statusFilter;
+          renderTasksView();
+        });
+      });
+
+      document.getElementById('task-search').addEventListener('input', renderTasksView);
+      document.getElementById('task-filter-priority').addEventListener('change', renderTasksView);
+      document.getElementById('task-filter-course').addEventListener('change', renderTasksView);
+      document.getElementById('btn-add-task').addEventListener('click', () => openTaskDrawer(null));
+      document.getElementById('fab-add-task').addEventListener('click', () => openTaskDrawer(null));
+
+      // Task list delegation
+      document.getElementById('task-list').addEventListener('change', (e) => {
+        if (e.target.dataset.action === 'toggle-task') {
+          toggleTaskStatus(e.target.dataset.id, e.target);
+        }
+      });
+      document.getElementById('task-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        if (btn.dataset.action === 'edit-task') openTaskDrawer(btn.dataset.id);
+        if (btn.dataset.action === 'delete-task') deleteTask(btn.dataset.id);
+      });
+
+      // PIN keypad
+      document.getElementById('pin-keypad').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-key]');
+        if (btn) pinPress(btn.dataset.key);
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (!document.getElementById('modal-lightbox').classList.contains('hidden')) closeLightbox();
+          else if (!document.getElementById('modal-change-pin').classList.contains('hidden')) closeModal('change-pin');
+          else if (!document.getElementById('modal-reset-pin').classList.contains('hidden')) closeModal('reset-pin');
+          else if (!document.getElementById('drawer-task').classList.contains('hidden')) closeDrawer('task');
+          else if (!document.getElementById('drawer-note').classList.contains('hidden')) closeDrawer('note');
+          return;
+        }
+        const lockVisible = activeTab === 'catatan' && !notesUnlocked && !document.getElementById('notes-pin-lock').classList.contains('hidden');
+        const resetOpen = !document.getElementById('modal-reset-pin').classList.contains('hidden');
+        if (!lockVisible || resetOpen) return;
+        if (/^\d$/.test(e.key)) pinPress(e.key);
+        if (e.key === 'Backspace') pinPress('back');
+        if (e.key === 'Enter') { e.preventDefault(); pinPress('enter'); }
+      });
+
+      // Notes toolbar
+      document.getElementById('btn-add-note').addEventListener('click', () => openNoteDrawer(null));
+      document.getElementById('note-search').addEventListener('input', renderNotesGrid);
+      document.getElementById('btn-lock-notes').addEventListener('click', () => lockNotesImmediate(true));
+      document.getElementById('btn-change-pin').addEventListener('click', () => openModal('change-pin'));
+      document.getElementById('btn-forgot-pin').addEventListener('click', () => {
+        document.getElementById('reset-question-text').textContent = state.settings?.security_question || 'Pertanyaan keamanan belum diatur.';
+        openModal('reset-pin');
+      });
+
+      // Notes grid delegation
+      document.getElementById('notes-grid').addEventListener('change', (e) => {
+        if (e.target.dataset.action === 'toggle-note-chk') {
+          toggleNoteChecklistOnCard(e.target.dataset.noteId, Number(e.target.dataset.idx), e.target);
+        }
+      });
+      document.getElementById('notes-grid').addEventListener('click', (e) => {
+        const el = e.target.closest('[data-action]');
+        if (!el) return;
+        const act = el.dataset.action;
+        if (act === 'preview-img') openLightbox(el.dataset.url, el.dataset.name);
+        if (act === 'toggle-pin') togglePinNote(el.dataset.id);
+        if (act === 'edit-note') openNoteDrawer(el.dataset.id);
+        if (act === 'delete-note') deleteNote(el.dataset.id);
+      });
+
+      // Note drawer controls
+      document.getElementById('note-pin-toggle').addEventListener('click', () => {
+        draftIsPinned = !draftIsPinned;
+        updatePinToggleUI();
+      });
+      document.getElementById('btn-add-chk').addEventListener('click', addChecklistItem);
+      document.getElementById('note-chk-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); addChecklistItem(); }
+      });
+      document.getElementById('note-checklist-items').addEventListener('change', (e) => {
+        const idx = e.target.dataset.draftChkToggle;
+        if (idx !== undefined) {
+          draftChecklist[Number(idx)].done = e.target.checked;
+          renderDraftChecklist();
+        }
+      });
+      document.getElementById('note-checklist-items').addEventListener('input', (e) => {
+        const idx = e.target.dataset.draftChkText;
+        if (idx !== undefined) draftChecklist[Number(idx)].text = e.target.value;
+      });
+      document.getElementById('note-checklist-items').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-draft-chk-del]');
+        if (!btn) return;
+        draftChecklist.splice(Number(btn.dataset.draftChkDel), 1);
+        renderDraftChecklist();
+      });
+
+      // Drag & drop + File input
+      const dropzone = document.getElementById('note-dropzone');
+      const fileInput = document.getElementById('note-file-input');
+      dropzone.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', () => {
+        queueFiles(fileInput.files);
+        fileInput.value = '';
+      });
+      ['dragenter', 'dragover'].forEach(ev => {
+        dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add('drop-active'); });
+      });
+      ['dragleave', 'drop'].forEach(ev => {
+        dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove('drop-active'); });
+      });
+      dropzone.addEventListener('drop', (e) => queueFiles(e.dataTransfer.files));
+
+      document.getElementById('note-attachments-list').addEventListener('click', (e) => {
+        const remEx = e.target.closest('[data-remove-existing]');
+        if (remEx) {
+          const i = Number(remEx.dataset.removeExisting);
+          const removed = draftExistingAttachments.splice(i, 1)[0];
+          if (removed && removed.path) draftRemovedAttachments.push(removed.path);
+          renderDraftAttachments();
+          return;
+        }
+        const remPen = e.target.closest('[data-remove-pending]');
+        if (remPen) {
+          draftPendingFiles.splice(Number(remPen.dataset.removePending), 1);
+          renderDraftAttachments();
+        }
+      });
+
+      // Close drawers & modals
+      document.querySelectorAll('[data-close-drawer]').forEach(el => {
+        el.addEventListener('click', () => closeDrawer(el.dataset.closeDrawer));
+      });
+      document.querySelectorAll('[data-close-modal]').forEach(el => {
+        el.addEventListener('click', () => closeModal(el.dataset.closeModal));
+      });
+      document.getElementById('btn-close-lightbox').addEventListener('click', closeLightbox);
+      document.getElementById('modal-lightbox').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-lightbox') closeLightbox();
+      });
+    }
+
+    /* =========================================================
+       INISIALISASI
+    ========================================================== */
+    (async function boot() {
+      initTheme();
+      document.getElementById('header-date').textContent = formatHeaderDate();
+      updateNotifBtnUI();
+      bindEvents();
+
+      loadLocalCache();
+      switchTab('deadline');
+
+      document.getElementById('task-loading').classList.remove('hidden');
+      await initSupabase();
+      document.getElementById('task-loading').classList.add('hidden');
+
+      renderTasksView();
+      sendDeadlineNotification(false);
+
+      // Update hitung mundur & radar tiap 30 detik
+      countdownTimer = setInterval(() => {
+        if (activeTab === 'deadline') renderTasksView();
+      }, 30000);
+
+      lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>
